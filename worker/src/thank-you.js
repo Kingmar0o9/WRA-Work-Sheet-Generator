@@ -19,7 +19,7 @@ const BENEFITS = [
   ['Reusable for years', 'Nothing gets used up, so one kit serves class after class.'],
   ['Take it apart', 'Students lift each part out, see where it sits, and put the cell back together.'],
   ['One-click worksheets', 'A new 3-page worksheet and its answer key, ready to print or save as PDF.'],
-  ['A fixed question bank', 'Every question comes from a set bank of 43 you can review, never made up on the spot.'],
+  ['A fixed question bank', 'Every question comes from a set bank of 68 you can review, never made up on the spot.'],
   ['Drawings from the kit', 'The labeling drawings are made from the kit’s own 3D models, so they match what students hold.'],
   ['Made for the standards', 'Designed to align with NGSS* MS-LS1-2, for grades 6–8.'],
   ['Works offline', 'The worksheet tool is made to run on school iPads and Chromebooks, even without internet.'],
