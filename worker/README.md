@@ -180,32 +180,72 @@ address or a school network, are near `Who sent a kit request` in `src/index.js`
 
 ## Teacher sign-in (no passwords)
 
-The worksheet generator and Standards AI are for teachers, so they ask a teacher to sign in once.
-There are no passwords:
+The worksheet generator and Standards AI are for teachers who requested a kit, so they ask a
+teacher to sign in once. There are no passwords:
 
-- **School email:** the teacher types their school email at `wrastem.com/sign-in/` and gets a
-  6-digit code by email (it works for 10 minutes, and 5 wrong tries end it). A code, not a link,
-  because school email often opens on a phone while the tool is on a Chromebook, and school mail
-  filters open links by themselves.
+- **Email:** the teacher types the email they used on the Request kits form at
+  `wrastem.com/sign-in/` and gets a 6-digit code by email (it works for 10 minutes, and 5 wrong
+  tries end it). A code, not a link, because school email often opens on a phone while the tool is
+  on a Chromebook, and school mail filters open links by themselves.
 - **School code:** or they type a code you gave their school, like `HUDSON-4821`.
 
-They then stay signed in on that device for 30 days. **Sign out** is in each tool's header.
+They then stay signed in on that browser: every visit renews the sign-in for another 30 days, so
+a teacher who keeps using the tools never signs in again. **Sign out** is in each tool's header.
 
 Who may sign in:
 
 | Who | Where it is set |
 |---|---|
-| Any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
-| One teacher at any other address | the `TEACHER_EMAILS` secret (several: commas) |
-| Everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
+| **Registered teachers:** everyone who sent the Request kits form | added by the server itself, as `teacher:<email>` in the `AUTH` KV store (lowercased; with the date, the kit, the school and the number of sets). Requests marked "check this one" are not added; add them by hand if they're real |
+| Anyone you add or remove by hand | the commands below |
+| Overrides: any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
+| Overrides: single addresses | the `TEACHER_EMAILS` secret (several: commas) |
+| Overrides: everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
+
+An email that is none of these hears "We couldn't find that email" and gets no code. So nobody can
+use that answer to find out who requested a kit, one visitor (IP address) gets it at most 10 times
+a day; after that every address gets "wait and try again", registered or not. On top of that, a
+visitor can make 5 sign-in tries a minute, and each email address 5 a minute.
+
+### Add or remove a teacher by hand
+
+Run these from the `worker` folder (`--remote` means the live store, not a test copy on your computer):
+
+```bash
+# add (the value is a note for you; any text works)
+npx wrangler kv key put --binding AUTH --remote "teacher:ada@school.org" '{"date":"2026-12-01","kit":"Plant Cell Kit","school":"Hudson Middle School","by":"Mark"}'
+# remove (they are signed out on their next visit)
+npx wrangler kv key delete --binding AUTH --remote "teacher:ada@school.org"
+# list everyone registered
+npx wrangler kv key list --binding AUTH --remote --prefix "teacher:"
+# see one
+npx wrangler kv key get --binding AUTH --remote "teacher:ada@school.org"
+```
+
+Type the address in lowercase. Removing someone (or a school code) stops new codes and signs
+them out the next time a page checks in with the server. A worksheet generator used only offline
+can't hear that until it is back online. To sign everyone out at once, set a new `SESSION_SECRET`
+(below).
 
 Where things are kept:
 
-- **Codes:** in Workers KV (the `AUTH` store, free plan), as a scrambled hash, for 10 minutes at most.
-- **Sessions:** nowhere on the server. The teacher's browser keeps a note signed with the
-  `SESSION_SECRET` secret, and Standards AI sends it with each question; `/ask` refuses questions
-  without one. Changing `SESSION_SECRET` signs everyone out at once.
+- **Registered teachers:** `teacher:<email>` in the `AUTH` KV store, until you delete them.
+- **Codes:** in the same store, as a scrambled hash, for 10 minutes at most.
+- **Sessions:** nowhere on the server. A session is a note signed with the `SESSION_SECRET`
+  secret. The server puts it in a cookie (below), and the page keeps a copy in its local storage.
+  `/ask` refuses questions without one. Changing `SESSION_SECRET` signs everyone out at once.
 - **Logs:** a sign-in writes the email's domain (not the address) or the school's name.
+
+**The cookie, and why this kind.** The site (`wrastem.com`, GitHub Pages) and this server
+(`ai.wrastem.com`) are different addresses but the *same site*, so browsers treat a cookie the
+server sets as first-party: Safari's tracking protection and Chrome's third-party cookie limits
+don't block it. So the server sets a real cookie, `__Host-wra_teacher`: `HttpOnly` (page scripts
+can't read it), `Secure`, `SameSite=Lax`, only for `ai.wrastem.com`, for 30 days, renewed on each
+visit through `POST /auth/session`. Two things it can't do alone, so the page also keeps a copy in
+local storage (`wra-teacher`): the worksheet generator runs offline, where it can't ask the server,
+and a few browsers refuse cookies. The copy is sent as `Authorization: Bearer` and is checked the
+same way. Signing out clears both (`POST /auth/signout`; if the browser is offline at that moment,
+the next visit finishes it).
 
 The worksheet generator runs entirely in the browser and works offline, so its sign-in check is
 on the device: it keeps out casual visitors, not someone who knows how to edit a web page. The
@@ -237,7 +277,9 @@ the page instead (only works on `localhost`; the live server never does this):
 npx wrangler dev --var DEV_SHOW_CODE:yes --var SESSION_SECRET:test --var ALLOWED_ORIGINS:http://localhost:8000
 ```
 
-and point the pages at `http://localhost:8787` instead of `https://ai.wrastem.com`.
+and point the pages at `http://localhost:8787` instead of `https://ai.wrastem.com`. To let an
+address sign in on that test copy, register it in the local store:
+`npx wrangler kv key put --binding AUTH --local "teacher:you@school.org" '{}'`.
 
 ## Who can use the server
 

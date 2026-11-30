@@ -1,15 +1,18 @@
-// Teacher sign-in, with no passwords. The worksheet generator and Standards AI are for teachers,
-// so a teacher signs in once and stays signed in on that device for 30 days.
+// Teacher sign-in, with no passwords. The worksheet generator and Standards AI are for teachers
+// who requested a kit, so a teacher signs in once and stays signed in on that browser.
 //
-// POST /auth/start  {"email": "name@wra.net"}          -> emails a 6-digit code (works 10 minutes)
-// POST /auth/verify {"email": "...", "code": "123456"} -> {"token", "name", "exp"}
-// POST /auth/school {"code": "HUDSON-4821"}            -> {"token", "name", "exp"}  (a school code Mark gives out)
+// POST /auth/start   {"email": "name@school.org"}      -> emails a 6-digit code (works 10 minutes)
+// POST /auth/verify  {"email": "...", "code": "123456"} -> {"token", "name", "exp"} + cookie
+// POST /auth/school  {"code": "HUDSON-4821"}            -> {"token", "name", "exp"} + cookie  (a school code Mark gives out)
+// POST /auth/session {}                                  -> the same, renewed for 30 more days (or 401)
+// POST /auth/signout {}                                  -> clears the cookie
 //
 // Who may sign in (see README.md, "Teacher sign-in"):
-//   - an email at a domain in TEACHER_DOMAINS (wrangler.jsonc; wra.net to start), or at a
-//     subdomain of one;
-//   - an email listed in the TEACHER_EMAILS secret (one teacher at a time, any address);
-//   - anyone with a code from the SCHOOL_CODES secret ("HUDSON-4821 = Hudson Middle School; ...").
+//   - a registered teacher: anyone who sent the Request kits form (index.js saves the address as
+//     "teacher:<email>" in KV), or whom Mark added by hand (README.md has the command);
+//   - and, as overrides: an email at a domain in TEACHER_DOMAINS (wrangler.jsonc; wra.net to start)
+//     or a subdomain of one; an email in the TEACHER_EMAILS secret; anyone with a code from the
+//     SCHOOL_CODES secret ("HUDSON-4821 = Hudson Middle School; ...").
 //
 // A code is a 6-digit number, not a link: school email often opens on a phone while the tool is on
 // a Chromebook, and school mail filters open links on their own, which would use a link up.
@@ -17,11 +20,18 @@
 // Five wrong tries and the code stops working.
 //
 // A session is a signed note, not a database row: {who, until when}, signed with the
-// SESSION_SECRET secret. The browser keeps it and sends it with each Standards AI question.
-// Nothing about sessions is stored on the server, so signing out simply forgets it on the device.
-// Changing SESSION_SECRET signs everyone out at once.
+// SESSION_SECRET secret. It is kept in an HttpOnly, Secure cookie on ai.wrastem.com (the same site
+// as wrastem.com, so browsers send it with the page's requests and don't count it as third-party),
+// and the page keeps a copy too, sent as "Authorization: Bearer", for browsers that refuse the
+// cookie. Each visit renews it for 30 days. Changing SESSION_SECRET signs everyone out at once.
 
 const CODE_MINUTES = 10, MAX_TRIES = 5, SESSION_DAYS = 30;
+// One visitor may hear "that email isn't registered" this many times a day; after that every
+// address gets "slow down", so nobody can use the form to find out who requested a kit.
+const MAX_MISSES = 10;
+export const KIT = 'Plant Cell Kit';
+// __Host-: the browser only accepts it Secure, on Path=/, with no Domain, so no other site can set or widen it
+const COOKIE = '__Host-wra_teacher';
 
 // An email address made only of the characters real addresses use. Commas, quotes, brackets,
 // spaces and line breaks are refused, so nothing typed here can add extra recipients or headers.
@@ -38,10 +48,23 @@ async function sign(env, text) {
 const same = (a, b) => a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
 
 const list = (v) => String(v || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
-function allowed(env, email) {
+async function allowed(env, email) {
   const domain = email.slice(email.lastIndexOf('@') + 1);
   return list(env.TEACHER_EMAILS).includes(email)
-    || list(env.TEACHER_DOMAINS ?? 'wra.net').some((d) => domain === d || domain.endsWith('.' + d));
+    || list(env.TEACHER_DOMAINS ?? 'wra.net').some((d) => domain === d || domain.endsWith('.' + d))
+    || (await env.AUTH.get('teacher:' + email)) !== null;
+}
+// Adds a kit request's address to the registered teachers. Never throws: the request still goes through.
+export async function register(env, email, { school, sets }) {
+  if (!env.AUTH) return false;
+  try {
+    const date = new Date().toISOString().slice(0, 10);
+    await env.AUTH.put('teacher:' + email.trim().toLowerCase(), JSON.stringify({ date, kit: KIT, school, sets }));
+    return true;
+  } catch (err) {
+    console.log(JSON.stringify({ register_error: String(err && (err.message || err)).slice(0, 300) }));
+    return false;
+  }
 }
 // "HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary". Capitals, spaces and
 // dashes don't matter when a teacher types a code.
@@ -51,20 +74,31 @@ const schools = (env) => String(env.SCHOOL_CODES || '').split(/[;\n]+/).map((lin
   return { code: plain(code), name: name.join('=').trim() };
 }).filter((s) => s.code.length >= 6 && s.name);
 
+// Host-only (no Domain=), so only ai.wrastem.com ever gets it; SameSite=Lax is enough because
+// wrastem.com and ai.wrastem.com are the same site.
+const cookie = (token, days) => `${COOKIE}=${token}; Max-Age=${Math.round(days * 86400)}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 async function session(env, who, name) {
   const exp = Date.now() + SESSION_DAYS * 864e5;
   const body = b64u(enc.encode(JSON.stringify({ who, name, exp })));
-  return { token: `${body}.${await sign(env, 'session:' + body)}`, name, exp };
+  const token = `${body}.${await sign(env, 'session:' + body)}`;
+  return [{ token, name, exp }, 200, cookie(token, SESSION_DAYS)];
 }
 
-// The signed-in teacher a request comes from (its "Authorization: Bearer ..." header), or null.
+// The signed-in teacher a request comes from (its cookie, or its "Authorization: Bearer ..."), or null.
 export async function sessionOf(request, env) {
-  const m = /^Bearer ([\w-]+)\.([\w-]+)$/.exec(request.headers.get('Authorization') || '');
-  if (!m || !env.SESSION_SECRET || !same(await sign(env, 'session:' + m[1]), m[2])) return null;
-  try {
-    const s = JSON.parse(new TextDecoder().decode(unb64u(m[1])));
-    return s.exp > Date.now() ? s : null;
-  } catch { return null; }
+  if (!env.SESSION_SECRET) return null;
+  const jar = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+\\.[\\w-]+)`).exec(request.headers.get('Cookie') || '');
+  const bearer = /^Bearer ([\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || '');
+  for (const m of [jar, bearer]) {
+    if (!m) continue;
+    const [body, mac] = m[1].split('.');
+    if (!same(await sign(env, 'session:' + body), mac)) continue;
+    try {
+      const s = JSON.parse(new TextDecoder().decode(unb64u(body)));
+      if (s.exp > Date.now()) return s;
+    } catch { /* not a session */ }
+  }
+  return null;
 }
 
 // Test copies only: with DEV_SHOW_CODE=yes on a server running on this computer, no email is
@@ -93,8 +127,10 @@ async function sendCode(env, to, code) {
   }
 }
 
-// One sign-in request: returns [reply, status]. `visitor` is the caller's IP block (for limits).
+// One sign-in request: returns [reply, status, Set-Cookie (or nothing)].
+// `visitor` is the caller's IP block (for limits).
 export async function signIn(path, body, request, env, visitor) {
+  if (path === '/auth/signout') return [{ ok: true }, 200, cookie('', 0)];
   if (!env.SESSION_SECRET || !env.AUTH) {
     console.log(JSON.stringify({ sign_in_error: 'SESSION_SECRET or the AUTH store is missing' }));
     return [{ error: 'not_set_up' }, 503];
@@ -102,13 +138,21 @@ export async function signIn(path, body, request, env, visitor) {
   // a few tries a minute per visitor and per email, so nobody can guess codes or flood an inbox
   const under = async (key) => !env.AUTH_LIMITER || (await env.AUTH_LIMITER.limit({ key })).success;
 
+  // a returning visit: renew the session for 30 more days, if this teacher (or school code) is
+  // still allowed, so removing someone signs them out on their next visit
+  if (path === '/auth/session') {
+    const s = await sessionOf(request, env);
+    const still = s && (s.who.startsWith('school:') ? schools(env).some((c) => c.code === s.who.slice(7)) : await allowed(env, s.who));
+    return still ? session(env, s.who, s.name) : [{ error: 'signed_out' }, 401, cookie('', 0)];
+  }
+
   if (path === '/auth/school') {
     if (!(await under('school:' + visitor))) return [{ error: 'slow_down' }, 429];
     const typed = plain(body.code);
     const school = schools(env).find((s) => same(s.code, typed));
     if (!school) return [{ error: 'wrong_code' }, 400];
     console.log(JSON.stringify({ sign_in: 'school', school: school.name }));
-    return [await session(env, 'school:' + school.code, school.name), 200];
+    return session(env, 'school:' + school.code, school.name);
   }
 
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -117,7 +161,12 @@ export async function signIn(path, body, request, env, visitor) {
 
   if (path === '/auth/start') {
     if (!(await under('start:' + visitor))) return [{ error: 'slow_down' }, 429];
-    if (!allowed(env, email)) return [{ error: 'not_allowed' }, 403];
+    const missKey = 'miss:' + visitor, misses = Number(await env.AUTH.get(missKey)) || 0;
+    if (misses >= MAX_MISSES) return [{ error: 'slow_down' }, 429];
+    if (!(await allowed(env, email))) {
+      await env.AUTH.put(missKey, String(misses + 1), { expirationTtl: 86400 });
+      return [{ error: 'not_registered' }, 403];
+    }
     if (!(await under('start:' + email))) return [{ error: 'slow_down' }, 429];
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
     const exp = Date.now() + CODE_MINUTES * 6e4;
@@ -141,7 +190,7 @@ export async function signIn(path, body, request, env, visitor) {
     if (code.length === 6 && same(saved.h, await sign(env, `code:${email}:${code}`))) {
       await env.AUTH.delete(key);
       console.log(JSON.stringify({ sign_in: 'email', domain: email.slice(email.indexOf('@') + 1) }));
-      return [await session(env, email, email), 200];
+      return session(env, email, email);
     }
     const tries = saved.tries + 1;
     if (tries >= MAX_TRIES) { await env.AUTH.delete(key); return [{ error: 'too_many' }, 400]; }

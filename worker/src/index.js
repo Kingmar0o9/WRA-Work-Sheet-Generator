@@ -29,7 +29,7 @@
 import data from '../../standards-ai/ngss.json';
 import sci from '../../standards-ai/science.json';
 import { sendThankYou, inboxes } from './thank-you.js';
-import { signIn, sessionOf, EMAIL } from './auth.js';
+import { signIn, sessionOf, register, EMAIL } from './auth.js';
 import { createIndex, search, sourceText, codesIn, interpret, bandsIn, bandOf, tokens, smallTalk, createNotes, findNotes, noteText } from '../../standards-ai/search.js';
 
 const index = createIndex(data);
@@ -303,6 +303,8 @@ function finish(response, origin) {
     res.headers.set('Access-Control-Allow-Origin', origin);
     res.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    // the sign-in cookie (auth.js) rides along with the site's own requests
+    res.headers.set('Access-Control-Allow-Credentials', 'true');
     res.headers.set('Access-Control-Max-Age', '86400');
   }
   return res;
@@ -500,6 +502,10 @@ async function purchase(request, env) {
 
   const request_ = { sets, name, school, email, message };
   const from = sender(request), check = await checkSender(email, school, from);
+  // the address may now sign in to the teacher tools (auth.js). Signing in still needs the code sent
+  // to that inbox, so typing someone else's address here lets nobody in. Not for a request that looks
+  // fake (Mark can add it by hand). Saved before the thank-you, which says the teacher can sign in.
+  const registered = check.verdict !== 'check' && await register(env, email, { school, sets });
   // the teacher's thank-you email (thank-you.js); none for a request that looks fake, so nobody
   // can use the form to send email to someone else's address
   const thankYou = check.verdict === 'check' ? 'skipped_check' : await sendThankYou(env, email, { name, sets, school });
@@ -512,6 +518,7 @@ async function purchase(request, env) {
   const who = [['Verdict', VERDICTS[check.verdict]], ['Why', check.why], ['IP address', from.ip || 'unknown'], ['Location', where], ['Network', network]];
   if (from.map) who.push(['Map', from.map]);
   who.push(['Thank-you email', THANK_YOU[thankYou]]);
+  who.push(['Teacher sign-in', registered ? 'this email can now sign in to the teacher tools' : 'not added (add it by hand if the request is real; see worker/README.md)']);
   const note = 'The location is a city-level guess from the IP address, not a street address, and it can be off by a town or more. An email address is only proven when its owner answers your reply. The sender ticked "I agree to the Privacy Policy" (wrastem.com/privacy) before sending.';
   const list = (r) => r.map(([k, v]) => `${k}: ${v}`).join('\n');
   const table = (r) => `<table cellpadding="6" style="border-collapse:collapse">${
@@ -549,9 +556,10 @@ async function purchase(request, env) {
     if (failed) status = failed === to.length ? 'email_failed' : `emailed_${to.length - failed}_of_${to.length}`;
   }
   const { tor, map, ...seen } = from;
-  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou }));
-  // the page says "check your inbox" only when the thank-you really went out
-  return json(thankYou === 'sent' ? { ok: true, confirmation: true } : { ok: true });
+  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou, registered }));
+  // the page says "check your inbox" only when the thank-you really went out, and "you can sign in"
+  // only when the address was added
+  return json({ ok: true, ...(thankYou === 'sent' ? { confirmation: true } : {}), ...(registered ? { registered: true } : {}) });
 }
 
 // Questions are cached for a week, so a repeated question costs no AI time.
@@ -579,8 +587,10 @@ const app = {
     if (path !== '/ask') {
       const read = await readJson(request, AUTH_MAX_BYTES);
       if (read.tooBig) return json({ error: 'too_large' }, 413);
-      const [reply, status] = await signIn(path, read.body || {}, request, env, visitor(request));
-      return json(reply, status);
+      const [reply, status, setCookie] = await signIn(path, read.body || {}, request, env, visitor(request));
+      const res = json(reply, status);
+      if (setCookie) res.headers.set('Set-Cookie', setCookie);
+      return res;
     }
     // Standards AI is for signed-in teachers
     if (!(await sessionOf(request, env))) return json({ error: 'signed_out' }, 401);

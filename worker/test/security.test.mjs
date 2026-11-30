@@ -231,7 +231,7 @@ test('a good kit request is emailed once, with nothing dangerous in it', async (
   const env = makeEnv();
   const res = await call(env, '/purchase', { body: { ...goodRequest, name: 'Ada "<b>" Lovelace <evil@x.io>,', message: '<script>alert(1)</script>\r\nBcc: evil@x.io' } });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual(await res.json(), { ok: true, registered: true });
   assert.equal(env.sent.length, 1);
   const m = env.sent[0];
   assert.equal(m.to, 'owner@example.org');
@@ -248,7 +248,7 @@ test('a second inbox (NOTIFY_ALSO, or a list in NOTIFY_TO) gets its own copy of 
   for (const setup of setups) {
     const env = makeEnv(setup), list = JSON.stringify(setup);
     const res = await call(env, '/purchase', { body: goodRequest });
-    assert.deepEqual(await res.json(), { ok: true }, list);
+    assert.deepEqual(await res.json(), { ok: true, registered: true }, list);
     assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org', 'helper@example.org'], list);
     for (const m of env.sent) {
       assert.equal(m.replyTo.email, 'ada@school.org');
@@ -265,7 +265,7 @@ test('when one of two inboxes cannot be emailed, the other still gets the reques
   console.log = (l) => lines.push(l);
   let res;
   try { res = await call(env, '/purchase', { body: goodRequest }); } finally { console.log = realLog; }
-  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual(await res.json(), { ok: true, registered: true });
   assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org']);
   const logs = lines.map((l) => JSON.parse(l));
   assert.match(logs.find((l) => l.purchase_email_error).purchase_email_error, /inbox 2 of 2.*E_RECIPIENT_NOT_ALLOWED/);
@@ -453,7 +453,7 @@ async function thankYouCall(over = {}, envOver = {}, status = 200) {
 
 test('with a Resend key, the teacher gets one thank-you email and the page is told', async () => {
   const { env, reply, mails } = await thankYouCall();
-  assert.deepEqual(reply, { ok: true, confirmation: true });
+  assert.deepEqual(reply, { ok: true, confirmation: true, registered: true });
   assert.equal(mails.length, 1);
   const m = mails[0];
   assert.equal(m.auth, 'Bearer test-key');
@@ -480,7 +480,7 @@ test('with two inboxes, the teacher\'s reply to the thank-you email reaches both
 
 test('without a Resend key nothing is sent to the teacher and the reply is unchanged', async () => {
   const { env, reply, mails } = await thankYouCall({}, { RESEND_API_KEY: undefined });
-  assert.deepEqual(reply, { ok: true });
+  assert.deepEqual(reply, { ok: true, registered: true });
   assert.equal(mails.length, 0);
   assert.equal(env.sent.length, 1);
   assert.match(env.sent[0].text, /Thank-you email: not sent: the server has no Resend key yet/);
@@ -511,7 +511,7 @@ test('no name means a plain "Hi,"; one set is "1 set"', async () => {
 test('when Resend fails or is out of emails, the request still goes through', async () => {
   for (const status of [429, 500, 'throw']) {
     const { env, reply, lines } = await thankYouCall({}, {}, status);
-    assert.deepEqual(reply, { ok: true }, String(status));
+    assert.deepEqual(reply, { ok: true, registered: true }, String(status));
     assert.equal(env.sent.length, 1, String(status));
     assert.match(env.sent[0].text, /Thank-you email: failed \(see the Logs\)/, String(status));
     assert.ok(lines.some((l) => /thank_you_error/.test(l)), String(status));
@@ -561,21 +561,106 @@ test('a school email gets a code by email; the right code signs in once', async 
   assert.equal((await (await verify(env, 'ada@wra.net', code)).json()).error, 'expired', 'a used code is gone');
 });
 
-test('only allowed domains and listed addresses can ask for a code', async () => {
+test('only registered teachers, allowed domains and listed addresses can ask for a code', async () => {
   resend.sent = [];
   const env = makeEnv({ RESEND_API_KEY: 'test-key', TEACHER_DOMAINS: 'wra.net, hudson.k12.oh.us', TEACHER_EMAILS: 'friend@gmail.com' });
-  for (const email of ['a@wra.net', 'b@staff.wra.net', 'c@hudson.k12.oh.us', 'Friend@Gmail.com']) {
+  env.AUTH.m.set('teacher:buyer@maple.k12.us', JSON.stringify({ date: '2026-11-30', kit: 'Plant Cell Kit' }));
+  for (const email of ['a@wra.net', 'b@staff.wra.net', 'c@hudson.k12.oh.us', 'Friend@Gmail.com', ' Buyer@Maple.K12.us ']) {
     assert.equal((await startSignIn(env, email)).status, 200, email);
   }
-  for (const email of ['a@evilwra.net', 'a@wra.net.evil.com', 'other@gmail.com', 'a@k12.oh.us']) {
+  for (const email of ['a@evilwra.net', 'a@wra.net.evil.com', 'other@gmail.com', 'a@k12.oh.us', 'buyer2@maple.k12.us']) {
     const res = await startSignIn(env, email);
     assert.equal(res.status, 403, email);
-    assert.deepEqual(await res.json(), { error: 'not_allowed' });
+    assert.deepEqual(await res.json(), { error: 'not_registered' }, 'says no more than "not registered"');
   }
   for (const email of ['', 'not-an-email', 'a@wra.net, b@x.com', 'a@wra.net\r\nBcc: x@y.z']) {
     assert.equal((await startSignIn(env, email)).status, 400, JSON.stringify(email));
   }
-  assert.equal(resend.sent.length, 4);
+  assert.equal(resend.sent.length, 5);
+});
+
+test('a kit request registers its email (lowercased), so that teacher can then sign in', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'k' });
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'not registered yet');
+  const res = await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: ' Ada@School.org ' } }));
+  assert.equal((await res.json()).registered, true);
+  const saved = JSON.parse(env.AUTH.m.get('teacher:ada@school.org'));
+  assert.equal(saved.kit, 'Plant Cell Kit');
+  assert.equal(saved.school, 'Hudson Middle School');
+  assert.equal(saved.sets, 2);
+  assert.match(saved.date, /^\d{4}-\d\d-\d\d$/);
+  assert.match(env.sent[0].text, /Teacher sign-in: this email can now sign in/);
+  assert.equal((await startSignIn(env, 'ADA@school.org')).status, 200);
+});
+
+test('a request marked "check this one", or caught by the hidden field, registers nobody', async () => {
+  const env = makeEnv();
+  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'someone@mailinator.com' } }));
+  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'bot@school.org', website: 'spam' } }));
+  assert.deepEqual([...env.AUTH.m.keys()].filter((k) => k.startsWith('teacher:')), []);
+  assert.match(env.sent[0].text, /Teacher sign-in: not added/);
+});
+
+test('one visitor gets 10 "not registered" answers a day, then "slow down" for every email', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'k' });
+  env.AUTH.m.set('teacher:real@school.org', '{}');
+  const from = (email, ip = '203.0.113.9') => startSignIn(env, email, { headers: { 'cf-connecting-ip': ip } });
+  for (let i = 0; i < 10; i++) assert.equal((await from(`guess${i}@school.org`)).status, 403);
+  assert.equal((await from('guess10@school.org')).status, 429);
+  assert.equal((await from('real@school.org')).status, 429, 'a registered address looks the same now');
+  assert.equal((await from('real@school.org', '198.51.100.4')).status, 200, 'other visitors are not affected');
+});
+
+test('signing in sets an HttpOnly, Secure cookie that Standards AI accepts', async () => {
+  const env = makeEnv({ SCHOOL_CODES: 'HUDSON-4821 = Hudson Middle School' });
+  const res = await quiet(() => call(env, '/auth/school', { body: { code: 'HUDSON-4821' } }));
+  const set = res.headers.get('Set-Cookie');
+  assert.match(set, /^__Host-wra_teacher=[\w-]+\.[\w-]+;/);
+  for (const part of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=2592000']) assert.ok(set.includes(part), part);
+  assert.doesNotMatch(set, /Domain=/i, 'host-only: only ai.wrastem.com gets it');
+  assert.equal(res.headers.get('Access-Control-Allow-Credentials'), 'true');
+  const jar = set.split(';')[0];
+  const ask = await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: `other=1; ${jar}` } });
+  assert.equal(ask.status, 200);
+  const forged = jar.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
+  assert.equal((await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: forged } })).status, 401);
+});
+
+test('each visit renews the session for 30 days; signing out clears the cookie', async () => {
+  const env = makeEnv();
+  const old = mint({ who: 'a@wra.net', name: 'a@wra.net', exp: Date.now() + 864e5 });
+  const res = await call(env, '/auth/session', { body: {}, headers: { Cookie: `__Host-wra_teacher=${old}` } });
+  assert.equal(res.status, 200);
+  const s = await res.json();
+  assert.equal(s.name, 'a@wra.net');
+  assert.ok(s.exp > Date.now() + 29.9 * 864e5);
+  assert.match(res.headers.get('Set-Cookie'), new RegExp(`^__Host-wra_teacher=${s.token};.*Max-Age=2592000`));
+  // the copy the page keeps works too (for browsers that refuse the cookie)
+  assert.equal((await call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${old}` } })).status, 200);
+  for (const headers of [{}, { Cookie: `__Host-wra_teacher=${mint({ who: 'a@wra.net', exp: Date.now() - 1 })}` }]) {
+    const no = await call(env, '/auth/session', { body: {}, headers });
+    assert.equal(no.status, 401);
+    assert.match(no.headers.get('Set-Cookie'), /^__Host-wra_teacher=; Max-Age=0/);
+  }
+  const out = await call(env, '/auth/signout', { body: {} });
+  assert.equal(out.status, 200);
+  assert.match(out.headers.get('Set-Cookie'), /^__Host-wra_teacher=; Max-Age=0;.*HttpOnly/);
+});
+
+test('a removed teacher or school code is signed out on the next visit', async () => {
+  const env = makeEnv({ TEACHER_DOMAINS: '', SCHOOL_CODES: 'MAPLE-1193 = Maple' });
+  env.AUTH.m.set('teacher:ada@school.org', '{}');
+  const ada = mint({ who: 'ada@school.org', name: 'ada@school.org', exp: Date.now() + 864e5 });
+  const maple = mint({ who: 'school:MAPLE1193', name: 'Maple', exp: Date.now() + 864e5 });
+  const renew = (token) => call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${token}` } });
+  assert.equal((await renew(ada)).status, 200);
+  assert.equal((await renew(maple)).status, 200);
+  env.AUTH.m.delete('teacher:ada@school.org');
+  env.SCHOOL_CODES = 'HUDSON-4821 = Hudson';
+  assert.equal((await renew(ada)).status, 401);
+  assert.equal((await renew(maple)).status, 401);
 });
 
 test('wrong codes count down, and the fifth wrong try ends the code', async () => {
