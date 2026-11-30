@@ -198,7 +198,7 @@ async function ask(q) {
     }
     // the server reads the first 300 characters of a question and 1,600 of an earlier answer; send no more than that
     const history = turns.slice(-6).map((t) => ({ q: t.q.slice(0, 300), a: t.a.slice(0, 1600) }));
-    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.wraTeacher?.token || ''}` }, body: JSON.stringify({ q: q.slice(0, 300), history }) });
+    const res = await fetch(ENDPOINT, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.wraTeacher?.token || ''}` }, body: JSON.stringify({ q: q.slice(0, 300), history }) });
     const out = await res.json().catch(() => ({}));
     const pes = (out.sources || []).map((c) => peByCode.get(c)).filter(Boolean);
     const focus = (out.focus && out.focus.length ? out.focus : localFocus);

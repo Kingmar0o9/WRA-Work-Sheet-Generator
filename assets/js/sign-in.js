@@ -1,20 +1,22 @@
 /* Teacher sign-in (sign-in/index.html): email a 6-digit code, or use a school code, then go back to
-   the tool. The server (ai.wrastem.com/auth/) answers with a signed note, kept on this device under
-   "wra-teacher" for 30 days (assets/js/teacher.js reads it). /sign-in/?out=1 signs this device out.
+   the tool. The server (ai.wrastem.com/auth/) answers with a signed note and also sets it as an
+   HttpOnly cookie; this page keeps a copy under "wra-teacher" (assets/js/teacher.js reads it and
+   renews both on each visit). /sign-in/?out=1 signs this browser out.
    What anyone types is only put on the page as plain text (textContent), never as HTML.
    Plain older JavaScript, so it also runs on old iPads and Chromebooks. */
 (function () {
   var API = document.querySelector('meta[name="sign-in-endpoint"]').content;
-  var KEY = 'wra-teacher';
+  var KEY = 'wra-teacher', OUT = 'wra-signout';
   // where to go after signing in: only these pages, so the address can't send anyone elsewhere
   var TOOLS = { worksheets: '../cell-kit-generator/', 'standards-ai': '../standards-ai/' };
   var STEPS = ['step-email', 'step-code', 'step-school', 'step-done'];
   var OFFLINE = 'The sign-in server can’t be reached. Check your internet connection, then try again.';
-  var NO_STORAGE = 'This browser won’t let the site remember you. Turn off private browsing, then try again.';
+  var NOT_FOUND = 'We couldn’t find that email. Use the email you requested your kit with, or check it for typos.';
   var email = '';
 
   function $(id) { return document.getElementById(id); }
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked: the cookie still works */ } }
   var next = TOOLS[param('next')] || '';
 
   function show(id, focus) {
@@ -39,23 +41,30 @@
     b.disabled = !!label;
     b.firstChild.textContent = label || b.getAttribute('data-label');
   }
+  // credentials: the server's answer may set or clear the sign-in cookie
   function post(path, body) {
-    return fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return fetch(API + path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
   }
   // what any step says for a busy, switched-off or broken server
   function trouble(res) {
-    if (res.status === 429) return 'That’s a lot of tries in a row. Wait a minute, then try again.';
+    if (res.status === 429) return 'That’s a lot of tries in a row. Wait a few minutes, then try again.';
     if (res.status === 503) return 'Sign-in isn’t switched on yet. Please try again later.';
     return 'Something went wrong on the server. Please try again in a minute.';
   }
 
   function remember(s) {
-    try { localStorage.setItem(KEY, JSON.stringify({ token: s.token, name: s.name, exp: s.exp })); } catch (e) { return false; }
+    put(OUT, null);
+    put(KEY, JSON.stringify({ token: s.token, name: s.name, exp: s.exp }));
     if (next) location.replace(next); else done(s.name, true);
-    return true;
   }
-  function forget() { try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ } }
+  // Clears the saved copy now, and the cookie as soon as the server can be reached (teacher.js
+  // finishes the job on a later visit if this browser is offline now).
+  function forget() {
+    put(KEY, null);
+    put(OUT, '1');
+    post('signout', {}).then(function (res) { if (res.status === 200) put(OUT, null); }, function () {});
+  }
   function done(name, focus) {
     $('who').textContent = name;
     show('step-done');
@@ -73,8 +82,8 @@
         return true;
       }
       var e = res.body.error;
-      if (e === 'not_allowed') return email.slice(email.indexOf('@') + 1) + ' isn’t on the sign-in list. Use your school email, or a school code if your school has one.';
-      if (e === 'invalid') return 'Enter your full school email, like name@wra.net.';
+      if (e === 'not_registered') return NOT_FOUND;
+      if (e === 'invalid') return 'Enter your full email address, like name@school.org.';
       if (e === 'email_failed') return 'The code email couldn’t be sent. Please try again in a minute.';
       return trouble(res);
     }, function () { return OFFLINE; });
@@ -84,7 +93,7 @@
     e.preventDefault();
     var form = this;
     email = $('email').value.replace(/\s/g, '').toLowerCase();
-    if (!/^[^@]+@[^@]+\.[a-z]{2,}$/i.test(email)) return fail('email', 'Enter your full school email, like name@wra.net.');
+    if (!/^[^@]+@[^@]+\.[a-z]{2,}$/i.test(email)) return fail('email', 'Enter your full email address, like name@school.org.');
     $('email-err').textContent = '';
     busy(form, 'Sending… ');
     sendCode().then(function (r) {
@@ -104,7 +113,7 @@
     busy(form, 'Checking… ');
     post('verify', { email: email, code: code }).then(function (res) {
       busy(form);
-      if (res.status === 200 && res.body.token) { if (!remember(res.body)) fail('code', NO_STORAGE); return; }
+      if (res.status === 200 && res.body.token) return remember(res.body);
       var er = res.body.error, left = res.body.left;
       fail('code', er === 'wrong_code' ? 'That code isn’t right. Check the email and try again' + (left === 1 ? ' (1 try left).' : left ? ' (' + left + ' tries left).' : '.')
         : er === 'too_many' ? 'Too many wrong tries, so that code has stopped working. Send a new code below.'
@@ -135,7 +144,7 @@
     busy(form, 'Checking… ');
     post('school', { code: code }).then(function (res) {
       busy(form);
-      if (res.status === 200 && res.body.token) { if (!remember(res.body)) fail('school-code', NO_STORAGE); return; }
+      if (res.status === 200 && res.body.token) return remember(res.body);
       fail('school-code', res.body.error === 'wrong_code' ? 'That school code doesn’t match. Check it with whoever shared it, or sign in with your email.' : trouble(res));
     }, function () { busy(form); fail('school-code', OFFLINE); });
   });
@@ -145,20 +154,24 @@
   $('change-email').addEventListener('click', function () { show('step-email', 'email'); });
   $('sign-out').addEventListener('click', function () {
     forget();
-    notice('You’re signed out on this device.');
+    notice('You’re signed out on this browser.');
     show('step-email', 'email');
   });
 
-  // Arriving: ?out=1 signs out; an existing sign-in goes straight on.
+  // Arriving: ?out=1 signs out; a sign-in this browser still has (saved copy or cookie) goes straight on.
+  var t = null;
+  try { t = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* signed out */ }
+  var pending = false;
+  try { pending = !!localStorage.getItem(OUT); } catch (e) { /* none */ }
   if (param('out')) {
     forget();
-    notice('You’re signed out on this device.');
+    notice('You’re signed out on this browser.');
     if (history.replaceState) history.replaceState(null, '', location.pathname);
+  } else if (t && t.token && t.exp > new Date().getTime()) {
+    if (next) location.replace(next); else done(t.name);
+  } else if (pending) {
+    forget();
   } else {
-    var t = null;
-    try { t = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* signed out */ }
-    if (t && t.token && t.exp > new Date().getTime()) {
-      if (next) location.replace(next); else done(t.name);
-    }
+    post('session', {}).then(function (res) { if (res.status === 200 && res.body.token) remember(res.body); }, function () {});
   }
 })();

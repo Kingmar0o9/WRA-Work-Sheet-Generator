@@ -42,8 +42,8 @@
 </script>
 <!-- Where the AI server lives. If it can't be reached, the chat still shows the matching standards. -->
 <meta name="standards-ai-endpoint" content="https://ai.wrastem.com/ask">
-<!-- Standards AI is for signed-in teachers: this marks the page teacher-in or teacher-out before it is drawn. -->
-<script src="../assets/js/teacher.js?v=20261130a"></script>
+<!-- Standards AI is for signed-in teachers: this marks the page teacher-in, teacher-out or teacher-check before it is drawn. -->
+<script src="../assets/js/teacher.js?v=20261201a"></script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
 <style>
@@ -157,8 +157,9 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 /* signed out: the sign-in prompt instead of the chat (assets/js/teacher.js sets the class) */
 .gate{display:none}
 .teacher-out .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
-.teacher-out #chat,.teacher-out .composer,.teacher-out .site-tools,.teacher-out .sign-out{display:none}
-.teacher-out .site-head.has-tools .menu{margin-left:auto}
+.teacher-out #chat,.teacher-out .composer,.teacher-out .site-tools,.teacher-out .sign-out,
+.teacher-check #chat,.teacher-check .composer,.teacher-check .site-tools,.teacher-check .sign-out{display:none}
+.teacher-out .site-head.has-tools .menu,.teacher-check .site-head.has-tools .menu{margin-left:auto}
 .gate h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.035em;line-height:1;margin:0;max-width:12ch}
 .gate .lede{margin-top:14px;color:var(--ink-2);max-width:44ch}
 .gate .go{margin-top:24px}
@@ -200,9 +201,9 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 <main>
   <section class="wrap gate" aria-labelledby="gate-h">
     <h1 id="gate-h">Sign in to use Standards AI.</h1>
-    <p class="lede">Standards AI is for teachers. Sign in with your school email: no password, just a 6-digit code.</p>
+    <p class="lede">Standards AI is for teachers. Sign in with the email you used to request your kit: no password, just a 6-digit code.</p>
     <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
-    <p class="meta">Have a school code from Mark? You can sign in with that too. Signing in lasts 30 days on this device.</p>
+    <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser.</p>
   </section>
   <div class="wrap" id="chat" aria-live="polite">
     <section class="intro" id="intro">
@@ -240,6 +241,6 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script type="module" src="app.js?v=20261130a"></script>
+<script type="module" src="app.js?v=20261201a"></script>
 </body>
 </html>

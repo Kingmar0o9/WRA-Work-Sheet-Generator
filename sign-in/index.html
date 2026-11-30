@@ -34,6 +34,7 @@ main{flex:1 0 auto;padding:clamp(40px,7vw,96px) 0 clamp(56px,8vw,112px)}
 .facts div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:2px solid var(--rule);font-size:.98rem;line-height:1.4}
 .facts dt{font-weight:800;letter-spacing:-.01em}
 .facts dd{margin:0;color:var(--ink-2)}
+.nb{white-space:nowrap}
 
 /* the panel: one step at a time */
 .panel{grid-area:panel;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:clamp(22px,3.2vw,40px)}
@@ -60,6 +61,7 @@ input[aria-invalid="true"]{border-color:var(--coral)}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:22px}
 .alt{margin-top:26px;padding-top:18px;border-top:2px solid var(--rule);color:var(--ink-2);font-size:.98rem}
 .alt p+p{margin-top:8px}
+.alt .help{font-size:.92rem}
 .link{display:inline;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:2px;cursor:pointer}
 .link:hover{color:var(--leaf)}
 .link:disabled{opacity:.55;cursor:progress}
@@ -96,7 +98,7 @@ input[aria-invalid="true"]{border-color:var(--coral)}
   <div class="wrap sign">
     <div class="sign-copy" data-enter>
       <h1>Sign in to the teacher tools.</h1>
-      <p class="lede">No password. Type your school email and you’ll get a 6-digit code.</p>
+      <p class="lede">No password. Type the email you used to request your kit, and you’ll get a <span class="nb">6-digit</span> code.</p>
     </div>
 
     <div class="panel" id="panel">
@@ -105,15 +107,19 @@ input[aria-invalid="true"]{border-color:var(--coral)}
       <form id="step-email" novalidate>
         <h2 tabindex="-1">Get a sign-in code</h2>
         <div class="field">
-          <label for="email">School email</label>
-          <p class="hint" id="email-hint">Like name@wra.net</p>
+          <label for="email">Email</label>
+          <p class="hint" id="email-hint">The one you used to request your kit</p>
           <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" maxlength="254" enterkeyhint="send" required aria-describedby="email-hint email-err">
           <p class="err" id="email-err" role="alert"></p>
         </div>
         <div class="actions">
           <button class="btn btn-ink" type="submit">Email me a code <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <div class="alt"><p>Have a school code? <button class="link" type="button" id="to-school">Use a school code</button></p></div>
+        <div class="alt">
+          <p>Have a school code? <button class="link" type="button" id="to-school">Use a school code</button></p>
+          <p>No kit yet? <a class="link" href="../purchase/">Request kits</a>, then sign in with the same email.</p>
+          <p class="help">Need help? Reply to any email from WRA STEM Kits, or write to Mark in the message box on the <a class="link" href="../purchase/#message">Request kits form</a>.</p>
+        </div>
       </form>
 
       <form id="step-code" novalidate hidden>
@@ -151,7 +157,7 @@ input[aria-invalid="true"]{border-color:var(--coral)}
 
       <section id="step-done" hidden aria-labelledby="done-h">
         <h2 id="done-h" tabindex="-1">You’re signed in.</h2>
-        <p class="sub">Signed in as <b id="who"></b> on this device for 30 days.</p>
+        <p class="sub">Signed in as <b id="who"></b>. This browser keeps you signed in: each visit adds 30 more days.</p>
         <div class="actions">
           <a class="btn btn-ink" href="../cell-kit-generator/">Make a worksheet <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           <a class="btn btn-ghost" href="../standards-ai/">Open Standards AI</a>
@@ -162,8 +168,8 @@ input[aria-invalid="true"]{border-color:var(--coral)}
 
     <dl class="facts">
       <div><dt>What it opens</dt><dd>The Worksheet Generator and Standards AI.</dd></div>
-      <div><dt>How long</dt><dd>30 days on this device. Then you get a new code.</dd></div>
-      <div><dt>Who can</dt><dd>Teachers with a school email on the list, or a school code from Mark.</dd></div>
+      <div><dt>How long</dt><dd>You stay signed in on this browser. Each visit adds 30 more days.</dd></div>
+      <div><dt>Who can</dt><dd>Teachers who requested a kit, with that same email, or with a school code from Mark.</dd></div>
     </dl>
   </div>
 </main>
@@ -182,13 +188,13 @@ input[aria-invalid="true"]{border-color:var(--coral)}
       </div>
     </div>
     <div class="foot-fine">
-      <p>Your email address is used only to send your sign-in code. The server forgets the code after 10 minutes; this device remembers that you signed in for 30 days. <a href="../privacy/">Privacy Policy</a></p>
+      <p>Your email address is used only to check that you requested a kit and to send your sign-in code. The server forgets the code after 10 minutes; a cookie keeps you signed in on this browser for 30 days after your last visit. <a href="../privacy/">Privacy Policy</a></p>
       <p>*Next Generation Science Standards is a registered trademark of WestEd. Neither WestEd nor the lead states and partners that developed the Next Generation Science Standards were involved in the production of this product, and do not endorse it.</p>
     </div>
   </div>
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script src="../assets/js/sign-in.js?v=20261130a"></script>
+<script src="../assets/js/sign-in.js?v=20261201a"></script>
 </body>
 </html>

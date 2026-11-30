@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- What this page is allowed to load and run (a Content Security Policy). Everything it needs is inside
      this one file, so it may load pictures and fonts from this site only, and may not contact any server.
-     The one exception is /sw.js from this site: it keeps a copy of this page on the device so it opens offline. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+     The one exception is /sw.js from this site: it keeps a copy of this page on the device so it opens offline.
+     It may also call ai.wrastem.com, only to renew the teacher sign-in (the script just below). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://ai.wrastem.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#124A2B">
 <meta name="application-name" content="WRA STEM Kits">
 <meta name="apple-mobile-web-app-title" content="WRA STEM Kits">
@@ -41,13 +42,54 @@
 ]}
 </script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<!-- The generator is for signed-in teachers. The sign-in page (/sign-in/) keeps a signed note on this
-     device for 30 days; this marks the page teacher-in or teacher-out before it is drawn. It only
-     reads that note, so it works offline too. (Same as assets/js/teacher.js, kept here so this
-     page stays one self-contained file.) -->
+<!-- The generator is for signed-in teachers. This marks the page teacher-in, teacher-out or
+     teacher-check before it is drawn, and renews the sign-in (cookie and saved copy) for 30 days on
+     each visit while online. Offline it trusts the saved copy, so the generator keeps working.
+     This is assets/js/teacher.js (read it for the why), copied here so this page stays one
+     self-contained file: change both together. -->
 <script>
-(function(){var t=null;try{t=JSON.parse(localStorage.getItem("wra-teacher"));}catch(e){}
-document.documentElement.className+=t&&t.token&&t.exp>new Date().getTime()?" teacher-in":" teacher-out";}());
+(function () {
+  var KEY = 'wra-teacher', OUT = 'wra-signout', API = 'https://ai.wrastem.com/auth/';
+  var d = document.documentElement;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function saved() { var t = null; try { t = JSON.parse(get(KEY)); } catch (e) {} return t && t.token && t.exp > new Date().getTime() ? t : null; }
+  function state(s) {
+    d.className = d.className.replace(/ ?teacher-(in|out|check)/g, '') + ' teacher-' + s;
+    window.wraTeacher = s === 'in' ? saved() || {} : null;
+    if (window.wraOnTeacher) window.wraOnTeacher(s);
+  }
+  function post(path, token) {
+    var h = { 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return fetch(API + path, { method: 'POST', credentials: 'include', headers: h, body: '{}' });
+  }
+  var t = saved();
+  var online = !!window.fetch && navigator.onLine !== false;
+  state(t ? 'in' : online ? 'check' : 'out');
+  if (!online) return;
+  if (get(OUT)) {
+    post('signout').then(function (r) { if (r.ok) put(OUT, null); }, function () {});
+    if (!t) state('out');
+    return;
+  }
+  var timer = setTimeout(function () { if (!t) state('out'); }, 2500);
+  post('session', t && t.token).then(function (r) {
+    return r.json().then(function (j) { return { status: r.status, body: j }; });
+  }).then(function (res) {
+    clearTimeout(timer);
+    if (res.status === 200 && res.body.token) {
+      put(KEY, JSON.stringify({ token: res.body.token, name: res.body.name, exp: res.body.exp }));
+      state('in');
+    } else if (res.status === 401) {
+      put(KEY, null);
+      state('out');
+    } else if (!t) state('out');
+  }).then(null, function () {
+    clearTimeout(timer);
+    if (!t) state('out');
+  });
+}());
 </script>
 <style>
 /* Fonts live on this site, so the page and its PDFs look right offline too.
@@ -113,7 +155,8 @@ details.more summary:hover{color:var(--ink)}
 .teacher-out .gate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;margin:0 auto;padding:clamp(40px,7vw,96px) clamp(14px,3vw,28px);font-family:var(--sans);color:var(--on-leaf)}
 .gate img{display:block;width:100%;height:auto;border-radius:22px;background:#dcdcdc}
 @media (max-width:860px){.teacher-out .gate{grid-template-columns:1fr}.gate img{max-width:520px}}
-.teacher-out .bar .acts,.teacher-out details.more,.teacher-out #out{display:none}
+.teacher-out .bar .acts,.teacher-out details.more,.teacher-out #out,
+.teacher-check .bar .acts,.teacher-check details.more,.teacher-check #out{display:none}
 .gate h1{margin:0;font-size:clamp(2.4rem,4.6vw,4.2rem);font-weight:800;line-height:.98;letter-spacing:-.035em;max-width:11ch;text-wrap:balance}
 .gate p{margin:16px 0 0;max-width:40ch;font-size:clamp(1.05rem,1.2vw + .5rem,1.3rem);line-height:1.45;color:#D7EDD3}
 .gate p.meta{font-size:.95rem;max-width:52ch}
@@ -258,9 +301,9 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
 <section class="gate" aria-labelledby="gate-h">
   <div>
     <h1 id="gate-h">Sign in to make worksheets.</h1>
-    <p>The worksheet generator is for teachers. Sign in with your school email: no password, just a 6-digit code.</p>
+    <p>The worksheet generator is for teachers. Sign in with the email you used to request your kit: no password, just a 6-digit code.</p>
     <p class="go"><a href="../sign-in/?next=worksheets">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
-    <p class="meta">Have a school code from Mark? You can sign in with that too. Signing in lasts 30 days on this device, and the generator keeps working offline.</p>
+    <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser, and the generator keeps working offline.</p>
   </div>
   <img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall.">
 </section>
@@ -989,7 +1032,10 @@ addEventListener("beforeprint",markFirst);
 function doPrint(c){document.body.className=c;markFirst();try{window.print();}catch(e){}setTimeout(()=>document.body.className="",500);}
 document.getElementById("pws").onclick=()=>doPrint("p-ws");
 document.getElementById("pkey").onclick=()=>doPrint("p-key");
-if(!document.documentElement.classList.contains("teacher-out"))newVersions(); /* signed out: nothing to show yet */
+/* signed in: build the first worksheet (now, or once the sign-in check above says so) */
+var started=false;
+window.wraOnTeacher=function(s){if(s==="in"&&!started){started=true;newVersions();}};
+if(document.documentElement.classList.contains("teacher-in"))window.wraOnTeacher("in");
 
 /* Keep a copy of this page on the device (see /sw.js): it opens instantly next time, even offline. */
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
