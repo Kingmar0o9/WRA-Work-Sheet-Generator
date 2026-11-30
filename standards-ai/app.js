@@ -198,11 +198,17 @@ async function ask(q) {
     }
     // the server reads the first 300 characters of a question and 1,600 of an earlier answer; send no more than that
     const history = turns.slice(-6).map((t) => ({ q: t.q.slice(0, 300), a: t.a.slice(0, 1600) }));
-    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 300), history }) });
+    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.wraTeacher?.token || ''}` }, body: JSON.stringify({ q: q.slice(0, 300), history }) });
     const out = await res.json().catch(() => ({}));
     const pes = (out.sources || []).map((c) => peByCode.get(c)).filter(Boolean);
     const focus = (out.focus && out.focus.length ? out.focus : localFocus);
-    if (res.status === 429) {
+    if (res.status === 401) {
+      // the sign-in has ended (or was signed out elsewhere): forget it and show the sign-in prompt
+      try { localStorage.removeItem('wra-teacher'); } catch { /* nothing kept */ }
+      document.documentElement.classList.replace('teacher-in', 'teacher-out');
+      box.closest('.turn').remove();
+      window.scrollTo(0, 0);
+    } else if (res.status === 429) {
       fill(box, { text: 'That’s a lot of questions in one minute. Give it a moment, then ask again.' });
     } else if (out.answer) {
       // the standards the answer actually used; other matches show only if they use the topic's words

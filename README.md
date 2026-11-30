@@ -130,6 +130,7 @@ flowchart LR
   subgraph Worker["Cloudflare Worker (free plan)"]
     ASK["/ask: find standards, write answer, check every citation"]
     BUY["/purchase: email the request"]
+    AUTH["/auth: teacher sign-in codes"]
   end
   NGSS["NGSS text, 208 performance expectations"]
 
@@ -138,6 +139,8 @@ flowchart LR
   NGSS --> ASK
   SAI --> ASK
   REQ --> BUY
+  GEN -. "sign in" .-> AUTH
+  SAI -. "sign in" .-> AUTH
 ```
 
 - **3D model.** The kit's CAD files are turned into one small web model by scripts in [`src/model-pipeline/`](src/model-pipeline).
@@ -162,9 +165,10 @@ flowchart LR
 
 ## Security
 
-The site has no accounts, passwords or database, so there is nothing to log in to and no stored data to steal. What it does have is protected like this:
+The site has no passwords and no database of people. Teachers sign in to the worksheet generator and Standards AI with a one-time code emailed to their school address (or a school code), and stay signed in on that device for 30 days. What the site has is protected like this:
 
-- **No secrets in the code.** The inboxes that kit requests go to are saved in Cloudflare as secrets, not in this repository. There are no API keys: the AI runs inside Cloudflare.
+- **Sign-in without passwords.** Only school email domains on a list (or listed addresses, or a school code) can get in. Codes last 10 minutes, are stored only as a hash, and stop after 5 wrong tries; sign-in tries are rate limited. Sessions are signed notes kept in the teacher's browser, not stored on the server. Standards AI checks the note on the server; the worksheet generator, which runs offline, checks it on the device. See [worker/README.md](worker/README.md#teacher-sign-in-no-passwords).
+- **No secrets in the code.** The inboxes that kit requests go to, the email-service key and the sign-in signing key are saved in Cloudflare as secrets, not in this repository. The AI runs inside Cloudflare.
 - **Only wrastem.com may use the server.** The Worker refuses questions and kit requests that don't come from the site's own pages, limits how many one visitor can send a minute, refuses oversized or malformed requests, and never shows a visitor the inside of an error.
 - **Nothing a visitor or the AI writes can run as code.** The pages show it as plain text, and each page carries a Content Security Policy (the `Content-Security-Policy` line near the top of each HTML file) that tells the browser what the page may load and where it may send data.
 - **Checked by tests.** `npm test` in [`worker/`](worker) runs the server's protections against attacks.
@@ -178,6 +182,7 @@ The site has no accounts, passwords or database, so there is nothing to log in t
 | [`index.html`](index.html) | Home page: the kit coming apart as you scroll, the 3D viewer (Take a closer look), the teacher tools, why it was built and the kit at a glance, Request kits |
 | [`standards-ai/`](standards-ai) | Standards AI chat page (`index.html`), its script (`app.js`), its search code and the NGSS data |
 | [`cell-kit-generator/`](cell-kit-generator) | Worksheet and answer key generator |
+| [`sign-in/`](sign-in) | Teacher sign-in: a 6-digit code by email, or a school code (its script is [`assets/js/sign-in.js`](assets/js/sign-in.js); [`assets/js/teacher.js`](assets/js/teacher.js) shows a tool or its sign-in prompt) |
 | [`purchase/`](purchase) | Request kits form (its script is [`assets/js/purchase.js`](assets/js/purchase.js)) |
 | [`privacy/`](privacy) | Privacy Policy. The request form can't be sent until its "I agree" box is ticked |
 | [`accessibility/`](accessibility) | Accessibility Statement: the WCAG 2.1 AA goal, known gaps (image-only PDFs, 3D model) and how to report a problem |

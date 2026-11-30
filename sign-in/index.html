@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What this page is allowed to load and run (a Content Security Policy). Scripts, fonts and pictures
+     come only from this site, and the page may only talk to this site and its server (ai.wrastem.com),
+     which sends the sign-in code. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ai.wrastem.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'">
+<title>Teacher sign-in · WRA STEM Kits</title>
+<meta name="description" content="Sign in to the WRA STEM Kits teacher tools with your school email. No password: you get a 6-digit code.">
+<meta name="theme-color" content="#124A2B">
+<meta name="application-name" content="WRA STEM Kits">
+<meta name="apple-mobile-web-app-title" content="WRA STEM Kits">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<!-- Where sign-in requests go. The server emails the code; this page keeps only the signed note it gets back. -->
+<meta name="sign-in-endpoint" content="https://ai.wrastem.com/auth/">
+<link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
+<style>
+/* Sign-in page only. Shared tokens, header, footer, buttons and motion: assets/css/site.css */
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1 0 auto;padding:clamp(40px,7vw,96px) 0 clamp(56px,8vw,112px)}
+.sign{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"copy panel" "facts panel";grid-template-rows:auto 1fr;gap:0 clamp(28px,5vw,96px);align-items:start}
+.sign-copy{grid-area:copy}
+.sign h1{font-size:clamp(2.4rem,4.6vw,4.2rem);max-width:10ch}
+.sign .lede{margin-top:16px;max-width:32ch;font-size:clamp(1.05rem,1.2vw + .5rem,1.3rem);line-height:1.45;color:var(--ink-2)}
+.facts{grid-area:facts;margin:32px 0 0;border-top:2px solid var(--rule)}
+.facts div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:2px solid var(--rule);font-size:.98rem;line-height:1.4}
+.facts dt{font-weight:800;letter-spacing:-.01em}
+.facts dd{margin:0;color:var(--ink-2)}
+
+/* the panel: one step at a time */
+.panel{grid-area:panel;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:clamp(22px,3.2vw,40px)}
+.panel h2{font-size:clamp(1.5rem,2vw,1.9rem);letter-spacing:-.03em}
+.panel h2:focus{outline:0}
+.panel .sub{margin-top:10px;color:var(--ink-2);max-width:44ch}
+.panel .sub b{color:var(--ink);overflow-wrap:anywhere}
+.field{display:grid;gap:8px;margin-top:24px}
+.field label{font-weight:800;font-size:1.05rem;letter-spacing:-.01em;transition:color .2s}
+.field:focus-within>label{color:var(--leaf)}
+.hint{font-size:.88rem;color:var(--ink-2)}
+input{width:100%;min-height:52px;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:500 1.05rem/1.4 var(--sans);caret-color:var(--leaf);transition:box-shadow .2s,border-color .2s}
+input:hover{box-shadow:0 0 0 4px rgba(19,38,28,.07)}
+input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+input::placeholder{color:#6a7a70}
+input[aria-invalid="true"]{border-color:var(--coral)}
+#code{max-width:11ch;font-size:1.75rem;font-weight:800;letter-spacing:.3em;font-variant-numeric:tabular-nums;padding-left:16px}
+#school-code{max-width:18ch;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#school-code::placeholder{text-transform:none;letter-spacing:0}
+.err{font-size:.92rem;font-weight:700;color:var(--coral)}
+.err:empty{display:none}
+@keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:no-preference){.err:not(:empty){animation:nudge .3s ease-in-out}}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:22px}
+.alt{margin-top:26px;padding-top:18px;border-top:2px solid var(--rule);color:var(--ink-2);font-size:.98rem}
+.alt p+p{margin-top:8px}
+.link{display:inline;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:2px;cursor:pointer}
+.link:hover{color:var(--leaf)}
+.link:disabled{opacity:.55;cursor:progress}
+.ok{margin-top:12px;font-weight:700;color:var(--leaf)}
+.ok:empty{display:none}
+.notice{margin-bottom:22px;padding:10px 14px;border:2px solid var(--leaf);border-radius:12px;color:var(--leaf);font-weight:700}
+/* test copies only: the code the server would have emailed */
+.draft{margin-top:16px;padding:4px 10px;border-radius:6px;background:var(--sun);color:var(--ink);font-weight:700;font-size:.85rem;width:fit-content}
+.draft b{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+@media (prefers-reduced-motion:no-preference){.panel form:not([hidden])>*,.panel section:not([hidden])>*{animation:rise .5s var(--ease) both}.panel form>*:nth-child(2),.panel section>*:nth-child(2){animation-delay:.04s}.panel form>*:nth-child(n+3),.panel section>*:nth-child(n+3){animation-delay:.08s}}
+@media (max-width:860px){
+  .sign{grid-template-columns:1fr;grid-template-areas:"copy" "panel" "facts";grid-template-rows:none}
+  .panel{margin-top:28px}
+  .facts{margin-top:36px}
+}
+@media (max-width:420px){.facts div{grid-template-columns:1fr;gap:2px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#panel">Skip to sign-in</a>
+<header class="site-head on-leaf">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="WRA STEM Kits, home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="4.6" fill="currentColor"/><ellipse cx="21.4" cy="20.2" rx="2.6" ry="1.7" fill="currentColor" transform="rotate(-30 21.4 20.2)"/></svg>WRA STEM Kits</a>
+    <nav class="site-nav" aria-label="Site"><a href="../">The kit</a><a href="../cell-kit-generator/">Worksheets</a><a href="../standards-ai/">Standards AI</a><a href="../#why">About</a></nav>
+    <a class="btn btn-sun cta" href="../purchase/">Request kits</a>
+    <details class="menu">
+      <summary><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Menu</span></summary>
+      <nav class="menu-panel" aria-label="Site menu"><a href="../">The kit<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../cell-kit-generator/">Worksheets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../standards-ai/">Standards AI<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../#why">About<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-sun" href="../purchase/">Request kits</a></nav>
+    </details>
+  </div>
+</header>
+
+<main>
+  <div class="wrap sign">
+    <div class="sign-copy" data-enter>
+      <h1>Sign in to the teacher tools.</h1>
+      <p class="lede">No password. Type your school email and you’ll get a 6-digit code.</p>
+    </div>
+
+    <div class="panel" id="panel">
+      <p class="notice" id="notice" role="status" hidden></p>
+
+      <form id="step-email" novalidate>
+        <h2 tabindex="-1">Get a sign-in code</h2>
+        <div class="field">
+          <label for="email">School email</label>
+          <p class="hint" id="email-hint">Like name@wra.net</p>
+          <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" maxlength="254" enterkeyhint="send" required aria-describedby="email-hint email-err">
+          <p class="err" id="email-err" role="alert"></p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ink" type="submit">Email me a code <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="alt"><p>Have a school code? <button class="link" type="button" id="to-school">Use a school code</button></p></div>
+      </form>
+
+      <form id="step-code" novalidate hidden>
+        <h2 tabindex="-1">Check your email</h2>
+        <p class="sub">A 6-digit code is on its way to <b id="code-to"></b>. It works for 10 minutes.</p>
+        <p class="draft" id="dev-code" hidden>Test mode: the code is <b id="dev-code-n"></b>. On wrastem.com it arrives by email.</p>
+        <div class="field">
+          <label for="code">6-digit code</label>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" pattern="[0-9 ]*" maxlength="7" enterkeyhint="done" required aria-describedby="code-err">
+          <p class="err" id="code-err" role="alert"></p>
+          <p class="ok" id="resent" role="status"></p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ink" type="submit">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="alt">
+          <p>No email? Check your spam folder, or <button class="link" type="button" id="resend">send a new code</button>.</p>
+          <p>Wrong address? <button class="link" type="button" id="change-email">Use a different email</button></p>
+        </div>
+      </form>
+
+      <form id="step-school" novalidate hidden>
+        <h2 tabindex="-1">Use a school code</h2>
+        <p class="sub">Mark gives each school its own code. Type the one your school was given.</p>
+        <div class="field">
+          <label for="school-code">School code</label>
+          <input id="school-code" name="school-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="Like HUDSON-4821" enterkeyhint="done" required aria-describedby="school-code-err">
+          <p class="err" id="school-code-err" role="alert"></p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ink" type="submit">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="alt"><p>No school code? <button class="link" type="button" id="to-email">Sign in with your email</button></p></div>
+      </form>
+
+      <section id="step-done" hidden aria-labelledby="done-h">
+        <h2 id="done-h" tabindex="-1">You’re signed in.</h2>
+        <p class="sub">Signed in as <b id="who"></b> on this device for 30 days.</p>
+        <div class="actions">
+          <a class="btn btn-ink" href="../cell-kit-generator/">Make a worksheet <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="btn btn-ghost" href="../standards-ai/">Open Standards AI</a>
+        </div>
+        <div class="alt"><p>Not you, or on a shared computer? <button class="link" type="button" id="sign-out">Sign out</button></p></div>
+      </section>
+    </div>
+
+    <dl class="facts">
+      <div><dt>What it opens</dt><dd>The Worksheet Generator and Standards AI.</dd></div>
+      <div><dt>How long</dt><dd>30 days on this device. Then you get a new code.</dd></div>
+      <div><dt>Who can</dt><dd>Teachers with a school email on the list, or a school code from Mark.</dd></div>
+    </dl>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="big" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="4.6" fill="currentColor"/><ellipse cx="21.4" cy="20.2" rx="2.6" ry="1.7" fill="currentColor" transform="rotate(-30 21.4 20.2)"/></svg>WRA STEM Kits</a>
+        <p>Affordable, hands-on STEM kits for middle school science classrooms, 3D printed and reusable. A student engineering project at Western Reserve Academy (WRA).</p>
+      </div>
+      <div class="foot-cols">
+        <div><h2>The kit</h2><ul><li><a class="draw" href="../#explore">Explore the kit</a></li><li><a class="draw" href="../purchase/">Request kits</a></li></ul></div>
+        <div><h2>For teachers</h2><ul><li><a class="draw" href="../cell-kit-generator/">Worksheet Generator</a></li><li><a class="draw" href="../standards-ai/">Standards AI</a></li></ul></div>
+        <div><h2>About</h2><ul><li><a class="draw" href="../#why">Why I built it</a></li><li><a class="draw" href="../privacy/">Privacy Policy</a></li><li><a class="draw" href="../accessibility/">Accessibility</a></li></ul></div>
+      </div>
+    </div>
+    <div class="foot-fine">
+      <p>Your email address is used only to send your sign-in code. The server forgets the code after 10 minutes; this device remembers that you signed in for 30 days. <a href="../privacy/">Privacy Policy</a></p>
+      <p>*Next Generation Science Standards is a registered trademark of WestEd. Neither WestEd nor the lead states and partners that developed the Next Generation Science Standards were involved in the production of this product, and do not endorse it.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js?v=20261117c" defer></script>
+<script src="../assets/js/sign-in.js?v=20261130a"></script>
+</body>
+</html>

@@ -33,6 +33,7 @@ The worksheets are built around a physical kit: the labeling drawings are render
 ## Capabilities and Constraints
 
 - Live: home page with the interactive 3D kit; plant cell worksheet generator; Standards AI (a teaching-assistant chat: plain answers first, re-explains on request, helps plan lessons; its science comes from checked science notes, and "Find it in the NGSS" shows the exact spot in each standard it uses); Request kits form (emails each request to the kit maker).
+- Teacher sign-in (built on a branch, not live yet): the worksheet generator and Standards AI ask a teacher to sign in once, with no password: a 6-digit code emailed to an allowed school address, or a school code from Mark. It lasts 30 days on that device.
 - Coming soon, not built: Instruction sheet editor (a worksheet editor).
 - Status: built and tested in software, **not yet tested with students**; teacher review not done yet.
 - Never claim NGSS certification, classroom results, or teacher endorsement. Say "designed to align with the NGSS".

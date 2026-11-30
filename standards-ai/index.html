@@ -42,6 +42,8 @@
 </script>
 <!-- Where the AI server lives. If it can't be reached, the chat still shows the matching standards. -->
 <meta name="standards-ai-endpoint" content="https://ai.wrastem.com/ask">
+<!-- Standards AI is for signed-in teachers: this marks the page teacher-in or teacher-out before it is drawn. -->
+<script src="../assets/js/teacher.js?v=20261130a"></script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
 <style>
@@ -152,6 +154,25 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 .fine{margin-top:8px;font-size:.75rem;color:var(--ink-2);text-align:center}
 .fine a{font-weight:700}
 
+/* signed out: the sign-in prompt instead of the chat (assets/js/teacher.js sets the class) */
+.gate{display:none}
+.teacher-out .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
+.teacher-out #chat,.teacher-out .composer,.teacher-out .site-tools,.teacher-out .sign-out{display:none}
+.teacher-out .site-head.has-tools .menu{margin-left:auto}
+.gate h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.035em;line-height:1;margin:0;max-width:12ch}
+.gate .lede{margin-top:14px;color:var(--ink-2);max-width:44ch}
+.gate .go{margin-top:24px}
+.gate .meta{margin-top:16px;font-size:.88rem;color:var(--ink-2)}
+@media (max-width:800px){.site-tools .sign-out{display:none}}
+/* the Sign out pill needs room: the header title (the same words as the current link) gives way, and
+   below 1240px (not 1100px) the links fold into the Menu, which has its own Sign out link */
+.teacher-in .site-head .title{display:none}
+@media (max-width:1240px){
+  .teacher-in .site-head.has-tools .site-nav,.teacher-in .site-head.has-tools .cta{display:none}
+  .teacher-in .site-head.has-tools .menu{display:block;margin-left:0}
+  .teacher-in .site-head.has-tools .site-tools{margin-left:auto}
+}
+
 .foot{flex:none;border-top:1px solid var(--line);padding:16px 0 22px;font-size:.78rem;color:var(--ink-2)}
 .foot p+p{margin-top:6px}
 </style>
@@ -166,16 +187,23 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
     <div class="site-tools">
       <button type="button" class="pill" id="new-chat">New chat</button>
       <button type="button" class="pill" id="ai-toggle" aria-pressed="true">Turn off AI answers</button>
+      <a class="pill sign-out" href="../sign-in/?out=1">Sign out</a>
     </div>
     <a class="btn btn-sun cta" href="../purchase/">Request kits</a>
     <details class="menu">
       <summary><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Menu</span></summary>
-      <nav class="menu-panel" aria-label="Site menu"><a href="../">The kit<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../cell-kit-generator/">Worksheets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../standards-ai/" aria-current="page">Standards AI<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../#why">About<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-sun" href="../purchase/">Request kits</a></nav>
+      <nav class="menu-panel" aria-label="Site menu"><a href="../">The kit<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../cell-kit-generator/">Worksheets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../standards-ai/" aria-current="page">Standards AI<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../#why">About<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="sign-out" href="../sign-in/?out=1">Sign out<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-sun" href="../purchase/">Request kits</a></nav>
     </details>
   </div>
 </header>
 
 <main>
+  <section class="wrap gate" aria-labelledby="gate-h">
+    <h1 id="gate-h">Sign in to use Standards AI.</h1>
+    <p class="lede">Standards AI is for teachers. Sign in with your school email: no password, just a 6-digit code.</p>
+    <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <p class="meta">Have a school code from Mark? You can sign in with that too. Signing in lasts 30 days on this device.</p>
+  </section>
   <div class="wrap" id="chat" aria-live="polite">
     <section class="intro" id="intro">
       <h1>Your science teaching assistant.</h1>
@@ -212,6 +240,6 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script type="module" src="app.js?v=20261117a"></script>
+<script type="module" src="app.js?v=20261130a"></script>
 </body>
 </html>

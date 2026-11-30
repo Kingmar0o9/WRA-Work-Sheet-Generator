@@ -305,6 +305,13 @@ Below 860px (1100px on a page with switches) the links and button fold into a **
 ### Footer
 One footer on every page: ink ground, 5:7 grid. Left, the large wordmark with the hex mark (800, clamp(1.8rem, 3.4vw, 2.8rem)) over one plain line about the project. Right, three short link columns (The kit, For teachers, About) under soft labels, links drawing their underline on hover. Below a hairline, the fine print: any note the page needs (what the request form collects) and the NGSS trademark notice.
 
+### Teacher Sign-in
+- **Sign-in prompt (gate):** a signed-out teacher tool shows one plain prompt in place of the tool, on that tool's own ground: on the generator's leaf field, a headline, one line, a sun **Sign in** button and the real kit photo beside it (5:7, stacking below 860px); on Standards AI's paper, the same words with an ink button. Never a modal.
+- **Sign-in page** (`/sign-in/`): paper. Left, the headline and lede over a ruled list of three facts (what it opens, how long, who can). Right, one white panel (2px ink rule, 16px corners) showing one step at a time: email, code, school code, signed in. Primary action is an ink button; the other way in is an underlined text button under a 2px rule. Below 860px the panel comes straight after the headline, before the facts.
+- **Code field:** one input (never six boxes), `inputmode="numeric"` and `autocomplete="one-time-code"`, 800 weight with wide tracking and tabular numerals, about 11ch wide.
+- **States:** errors in coral under the field, naming the problem and the fix; a leaf-ruled notice for "You're signed out on this device."; a sun draft sticker shows the code in local test copies only.
+- **Sign out:** a pill in the tool's header (in the Menu on small screens). On Standards AI, signed-in pages fold the links into the Menu below 1240px and drop the header title, to make room.
+
 ### Focus and Selection
 Focus is a 3px solid outline offset 3px with a 6px corner: ink on paper, sunflower on leaf. Selection is sunflower with ink text.
 
