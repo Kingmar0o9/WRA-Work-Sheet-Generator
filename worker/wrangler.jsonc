@@ -13,14 +13,25 @@
   // add:  "ALLOWED_ORIGINS": "http://localhost:8000"  (several addresses: separate with commas).
   "vars": {
     "MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    "ROUTER_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+    "ROUTER_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+    // Teacher sign-in: emails at these domains (or their subdomains) get a sign-in code.
+    // Several: separate with commas, e.g. "wra.net, hudson.k12.oh.us". Single addresses at
+    // other domains go in a secret instead: npx wrangler secret put TEACHER_EMAILS
+    "TEACHER_DOMAINS": "wra.net"
   },
 
   // At most 6 questions a minute from one visitor, and 3 kit requests a minute.
+  // Sign-in: 5 tries a minute per visitor and per email address.
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
-    { "name": "PURCHASE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } }
+    { "name": "PURCHASE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
+    { "name": "AUTH_LIMITER", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
   ],
+
+  // Sign-in codes wait here for 10 minutes (Workers KV, free plan). The first deploy creates
+  // this store by itself. Sessions are not stored anywhere: they are signed with a secret,
+  // set once with  npx wrangler secret put SESSION_SECRET  (see README.md, "Teacher sign-in").
+  "kv_namespaces": [{ "binding": "AUTH" }],
 
   // Purchase requests are emailed (free) to a verified address in the Cloudflare account.
   // That address is a secret, not written here: npx wrangler secret put NOTIFY_TO

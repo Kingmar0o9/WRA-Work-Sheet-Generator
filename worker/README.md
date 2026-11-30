@@ -178,13 +178,76 @@ your own, send the form yourself: the email you get shows your IP address and lo
 The lists of personal and throwaway email providers, and the words that mark a school
 address or a school network, are near `Who sent a kit request` in `src/index.js`.
 
+## Teacher sign-in (no passwords)
+
+The worksheet generator and Standards AI are for teachers, so they ask a teacher to sign in once.
+There are no passwords:
+
+- **School email:** the teacher types their school email at `wrastem.com/sign-in/` and gets a
+  6-digit code by email (it works for 10 minutes, and 5 wrong tries end it). A code, not a link,
+  because school email often opens on a phone while the tool is on a Chromebook, and school mail
+  filters open links by themselves.
+- **School code:** or they type a code you gave their school, like `HUDSON-4821`.
+
+They then stay signed in on that device for 30 days. **Sign out** is in each tool's header.
+
+Who may sign in:
+
+| Who | Where it is set |
+|---|---|
+| Any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
+| One teacher at any other address | the `TEACHER_EMAILS` secret (several: commas) |
+| Everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
+
+Where things are kept:
+
+- **Codes:** in Workers KV (the `AUTH` store, free plan), as a scrambled hash, for 10 minutes at most.
+- **Sessions:** nowhere on the server. The teacher's browser keeps a note signed with the
+  `SESSION_SECRET` secret, and Standards AI sends it with each question; `/ask` refuses questions
+  without one. Changing `SESSION_SECRET` signs everyone out at once.
+- **Logs:** a sign-in writes the email's domain (not the address) or the school's name.
+
+The worksheet generator runs entirely in the browser and works offline, so its sign-in check is
+on the device: it keeps out casual visitors, not someone who knows how to edit a web page. The
+Standards AI check is on the server.
+
+### Turn it on (about 10 minutes)
+
+1. Set up Resend first (see "The teacher's thank-you email" above). Sign-in codes are sent with
+   the same `RESEND_API_KEY`, so without it nobody can get a code.
+2. Make the signing secret. In a terminal, `openssl rand -base64 32` prints a long random
+   string; copy it, then (it asks you to paste it):
+
+   ```bash
+   npx wrangler secret put SESSION_SECRET
+   ```
+
+3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Optional: `npx wrangler secret put TEACHER_EMAILS`
+   and `npx wrangler secret put SCHOOL_CODES`.
+4. Deploy the server **before** the website: `npx wrangler deploy`. The first deploy creates the
+   `AUTH` KV store by itself (if Wrangler asks, say yes; or make it with
+   `npx wrangler kv namespace create AUTH` and put the `id` it prints next to `"binding": "AUTH"`).
+   Until the new pages are live, the old Standards AI page shows standards without written answers.
+5. Merge the website change. Sign in on your phone and a Chromebook to check.
+
+To try it on your own computer without sending email, start a test copy that shows the code on
+the page instead (only works on `localhost`; the live server never does this):
+
+```bash
+npx wrangler dev --var DEV_SHOW_CODE:yes --var SESSION_SECRET:test --var ALLOWED_ORIGINS:http://localhost:8000
+```
+
+and point the pages at `http://localhost:8787` instead of `https://ai.wrastem.com`.
+
 ## Who can use the server
 
 Only the pages on `wrastem.com`. A question or a kit request from any other website, or
 from a script with no website at all, gets a "forbidden" reply and uses no AI and sends
 no email. On top of that:
 
-- one visitor can ask at most 6 questions and send 3 kit requests a minute;
+- one visitor can ask at most 6 questions and send 3 kit requests a minute, and make 5 sign-in
+  tries a minute (each email address also gets 5 a minute);
+- a question is only answered for a signed-in teacher (see "Teacher sign-in");
 - only small JSON messages are read (64 KB for a question, 16 KB for a request);
 - an email address may only contain the characters real addresses use, so nothing typed
   into the form can add other recipients;

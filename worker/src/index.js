@@ -4,9 +4,11 @@
 //   ->  {"answer": "... [MS-LS1-2] ...", "sources": ["MS-LS1-2", ...], "focus": ["mitochondria"],
 //        "type": "science", "status": "ok"}
 // POST /purchase {"sets": 2, "school": "...", "email": "...", "agree": true}  ->  {"ok": true}
+// POST /auth/start, /auth/verify, /auth/school  ->  teacher sign-in (auth.js)
 // GET  /health  ->  what is loaded
 //
-// Only the pages on wrastem.com may call /ask and /purchase (see "Who may call this server").
+// Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").
+// /ask also needs a signed-in teacher ("Authorization: Bearer <token>" from /auth).
 //
 // It is a teaching assistant for science teachers: it answers first, in plain words, then gives
 // the facts, then says where the idea is in the NGSS. It works from two sources:
@@ -27,6 +29,7 @@
 import data from '../../standards-ai/ngss.json';
 import sci from '../../standards-ai/science.json';
 import { sendThankYou, inboxes } from './thank-you.js';
+import { signIn, sessionOf, EMAIL } from './auth.js';
 import { createIndex, search, sourceText, codesIn, interpret, bandsIn, bandOf, tokens, smallTalk, createNotes, findNotes, noteText } from '../../standards-ai/search.js';
 
 const index = createIndex(data);
@@ -299,7 +302,7 @@ function finish(response, origin) {
   if (origin) {
     res.headers.set('Access-Control-Allow-Origin', origin);
     res.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.headers.set('Access-Control-Max-Age', '86400');
   }
   return res;
@@ -309,7 +312,7 @@ const json = (body, status = 200) =>
 
 // The JSON a page sent, or null if it isn't a JSON object. Bodies over the limit are refused
 // before they are read in full, so nobody can make the server chew through huge uploads.
-const ASK_MAX_BYTES = 64 * 1024, PURCHASE_MAX_BYTES = 16 * 1024;
+const ASK_MAX_BYTES = 64 * 1024, PURCHASE_MAX_BYTES = 16 * 1024, AUTH_MAX_BYTES = 2 * 1024;
 async function readJson(request, maxBytes) {
   if (Number(request.headers.get('Content-Length')) > maxBytes) return { tooBig: true };
   const chunks = [];
@@ -352,9 +355,7 @@ function visitor(request) {
 // written to the logs, so nothing is lost if an email can't be sent.
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, max);
-// An email address made only of the characters real addresses use. Commas, quotes, brackets,
-// spaces and line breaks are refused, so nothing typed here can add extra recipients or headers.
-const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+// EMAIL (from auth.js): an address made only of the characters real addresses use.
 // ---- Who sent a kit request ------------------------------------------------------
 // Nothing here blocks a request. It adds a "Who sent this" part to the email the kit maker
 // gets: the sender's IP address, roughly where that address is and whose network it is
@@ -570,11 +571,19 @@ const app = {
       return json({ ok: true, standards: data.count, retrieved: data.retrieved, model: env.MODEL });
     }
     const path = request.method === 'POST' ? url.pathname : '';
-    if (path !== '/ask' && path !== '/purchase') return json({ error: 'not_found' }, 404);
+    if (path !== '/ask' && path !== '/purchase' && !path.startsWith('/auth/')) return json({ error: 'not_found' }, 404);
     // only the site's own pages, and only JSON (a page on another site can't send that unasked)
     if (!origin) return json({ error: 'forbidden' }, 403);
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json({ error: 'json_only' }, 415);
     if (path === '/purchase') return purchase(request, env);
+    if (path !== '/ask') {
+      const read = await readJson(request, AUTH_MAX_BYTES);
+      if (read.tooBig) return json({ error: 'too_large' }, 413);
+      const [reply, status] = await signIn(path, read.body || {}, request, env, visitor(request));
+      return json(reply, status);
+    }
+    // Standards AI is for signed-in teachers
+    if (!(await sessionOf(request, env))) return json({ error: 'signed_out' }, 401);
 
     // a few questions a minute per visitor, so nobody can use up the day's free allowance
     if (env.LIMITER) {

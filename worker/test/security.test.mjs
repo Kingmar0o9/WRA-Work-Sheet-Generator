@@ -8,6 +8,7 @@ import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHmac } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = 'https://wrastem.com';
@@ -38,9 +39,27 @@ globalThis.fetch = async (input, init = {}) => {
   if (answer === 'refuses-mail') return Response.json({ Status: 0, Answer: [{ type: 15, data: '0 .' }] });
   return Response.json({ Status: 0, Answer: [{ type: 15, data: `10 mx.${name}.` }] });
 };
+// Workers KV (the sign-in code store), kept in memory
+function kv() {
+  const m = new Map();
+  return {
+    m,
+    async get(k, o) { const v = m.get(k); return v === undefined ? null : o && o.type === 'json' ? JSON.parse(v) : v; },
+    async put(k, v, o) { assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more'); m.set(k, v); },
+    async delete(k) { m.delete(k); },
+  };
+}
+// a session token made the way the server makes one, so tests can make expired or forged ones
+const b64u = (s) => Buffer.from(s).toString('base64url');
+function mint(payload, secret = 'test-secret') {
+  const body = b64u(JSON.stringify(payload));
+  return `${body}.${createHmac('sha256', secret).update('session:' + body).digest('base64url')}`;
+}
+const TOKEN = mint({ who: 'teacher@wra.net', name: 'teacher@wra.net', exp: Date.now() + 864e5 });
 function makeEnv(over = {}) {
   const env = {
     MODEL: 'answer-model', ROUTER_MODEL: 'router-model', NOTIFY_TO: 'owner@example.org',
+    SESSION_SECRET: 'test-secret', AUTH: kv(), TEACHER_DOMAINS: 'wra.net',
     asked: [], sent: [], waits: [],
     AI: { async run(model, input) {
       if (model === 'router-model') return { response: '{"type":"science","keywords":"mitochondria, cell, energy","grade":"any"}' };
@@ -55,10 +74,12 @@ function makeEnv(over = {}) {
 }
 const ctx = (env) => ({ waitUntil: (p) => env.waits.push(p) });
 // `cf` is what Cloudflare adds to a real request: where the sender's IP address is, and whose network it is
-async function call(env, path, { method = 'POST', origin = SITE, type = 'application/json', body, headers = {}, cf } = {}) {
-  const init = { method, headers: { ...(origin ? { Origin: origin } : {}), ...(type && method === 'POST' ? { 'Content-Type': type } : {}), ...headers } };
+// Questions are sent as a signed-in teacher unless the test says otherwise (signedIn: false).
+async function call(env, path, { method = 'POST', origin = SITE, type = 'application/json', body, headers = {}, cf, signedIn = true, host = 'https://ai.wrastem.com' } = {}) {
+  const auth = signedIn && path === '/ask' ? { Authorization: `Bearer ${TOKEN}` } : {};
+  const init = { method, headers: { ...(origin ? { Origin: origin } : {}), ...(type && method === 'POST' ? { 'Content-Type': type } : {}), ...auth, ...headers } };
   if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
-  const req = new Request('https://ai.wrastem.com' + path, init);
+  const req = new Request(host + path, init);
   if (cf) Object.defineProperty(req, 'cf', { value: cf });
   const res = await worker.fetch(req, env, ctx(env));
   await Promise.all(env.waits.splice(0));
@@ -107,12 +128,12 @@ test('the browser pre-check passes for the site and fails for anyone else', asyn
 });
 
 test('questions and requests from other sites, or with no site at all, are refused', async () => {
-  for (const path of ['/ask', '/purchase']) {
+  for (const path of ['/ask', '/purchase', '/auth/start', '/auth/school']) {
     for (const origin of ['https://evil.example', 'null', '']) {
       const env = makeEnv();
-      const res = await call(env, path, { origin, body: path === '/ask' ? { q: 'What are mitochondria?' } : goodRequest });
+      const res = await call(env, path, { origin, body: path === '/ask' ? { q: 'What are mitochondria?' } : path === '/purchase' ? goodRequest : { email: 'a@wra.net', code: 'x' } });
       assert.equal(res.status, 403, `${path} from "${origin}"`);
-      assert.equal(env.asked.length + env.sent.length, 0);
+      assert.equal(env.asked.length + env.sent.length + env.AUTH.m.size, 0);
     }
   }
 });
@@ -135,7 +156,7 @@ test('oversized bodies are refused, with or without a stated length', async () =
   // no Content-Length header: the body is a stream
   const env = makeEnv();
   const stream = new Blob([big]).stream();
-  const req = new Request('https://ai.wrastem.com/ask', { method: 'POST', headers: { Origin: SITE, 'Content-Type': 'application/json' }, body: stream, duplex: 'half' });
+  const req = new Request('https://ai.wrastem.com/ask', { method: 'POST', headers: { Origin: SITE, 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` }, body: stream, duplex: 'half' });
   assert.equal((await worker.fetch(req, env, ctx(env))).status, 413);
   assert.equal(env.asked.length, 0);
   assert.equal((await call(makeEnv(), '/purchase', { body: { ...goodRequest, pad: 'x'.repeat(20 * 1024) } })).status, 413);
@@ -496,4 +517,143 @@ test('when Resend fails or is out of emails, the request still goes through', as
     assert.ok(lines.some((l) => /thank_you_error/.test(l)), String(status));
   }
   resend.status = 200;
+});
+
+// ---- Teacher sign-in (auth.js)
+const quiet = async (fn) => { const realLog = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = realLog; } };
+const startSignIn = (env, email, opts = {}) => quiet(() => call(env, '/auth/start', { body: { email }, ...opts }));
+const verify = (env, email, code) => quiet(() => call(env, '/auth/verify', { body: { email, code } }));
+const lastCode = () => resend.sent.at(-1).text.match(/\b\d{6}\b/)[0];
+
+test('Standards AI answers only signed-in teachers', async () => {
+  const forged = TOKEN.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
+  for (const token of [null, 'nonsense', forged, mint({ who: 'a@wra.net', exp: Date.now() - 1 }), mint({ who: 'a@wra.net', exp: Date.now() + 864e5 }, 'another-secret')]) {
+    const env = makeEnv();
+    const res = await call(env, '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    assert.equal(res.status, 401, String(token));
+    assert.deepEqual(await res.json(), { error: 'signed_out' });
+    assert.equal(env.asked.length, 0);
+  }
+  const ok = await call(makeEnv(), '/ask', { body: { q: 'What are mitochondria?' } });
+  assert.equal(ok.status, 200);
+  const pre = await call(makeEnv(), '/ask', { method: 'OPTIONS' });
+  assert.match(pre.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+});
+
+test('a school email gets a code by email; the right code signs in once', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  const res = await startSignIn(env, '  Ada@WRA.net ');
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true }, 'the code is never in the reply');
+  assert.equal(resend.sent.length, 1);
+  assert.deepEqual(resend.sent[0].to, ['ada@wra.net']);
+  const code = lastCode();
+  assert.match(resend.sent[0].subject, new RegExp(code));
+  assert.doesNotMatch(env.AUTH.m.get('code:ada@wra.net'), new RegExp(code), 'only a hash of the code is stored');
+  const good = await verify(env, 'ada@wra.net', code.slice(0, 3) + ' ' + code.slice(3));
+  assert.equal(good.status, 200);
+  const s = await good.json();
+  assert.equal(s.name, 'ada@wra.net');
+  assert.ok(s.exp > Date.now() + 29 * 864e5, 'stays signed in about 30 days');
+  const ask = await call(makeEnv(), '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false, headers: { Authorization: `Bearer ${s.token}` } });
+  assert.equal(ask.status, 200);
+  assert.equal((await (await verify(env, 'ada@wra.net', code)).json()).error, 'expired', 'a used code is gone');
+});
+
+test('only allowed domains and listed addresses can ask for a code', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key', TEACHER_DOMAINS: 'wra.net, hudson.k12.oh.us', TEACHER_EMAILS: 'friend@gmail.com' });
+  for (const email of ['a@wra.net', 'b@staff.wra.net', 'c@hudson.k12.oh.us', 'Friend@Gmail.com']) {
+    assert.equal((await startSignIn(env, email)).status, 200, email);
+  }
+  for (const email of ['a@evilwra.net', 'a@wra.net.evil.com', 'other@gmail.com', 'a@k12.oh.us']) {
+    const res = await startSignIn(env, email);
+    assert.equal(res.status, 403, email);
+    assert.deepEqual(await res.json(), { error: 'not_allowed' });
+  }
+  for (const email of ['', 'not-an-email', 'a@wra.net, b@x.com', 'a@wra.net\r\nBcc: x@y.z']) {
+    assert.equal((await startSignIn(env, email)).status, 400, JSON.stringify(email));
+  }
+  assert.equal(resend.sent.length, 4);
+});
+
+test('wrong codes count down, and the fifth wrong try ends the code', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const code = lastCode(), wrong = code === '000000' ? '111111' : '000000';
+  for (const left of [4, 3, 2, 1]) {
+    const r = await verify(env, 'ada@wra.net', wrong);
+    assert.deepEqual(await r.json(), { error: 'wrong_code', left });
+  }
+  assert.deepEqual(await (await verify(env, 'ada@wra.net', wrong)).json(), { error: 'too_many' });
+  assert.deepEqual(await (await verify(env, 'ada@wra.net', code)).json(), { error: 'expired' });
+});
+
+test('an old code stops working', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const saved = JSON.parse(env.AUTH.m.get('code:ada@wra.net'));
+  env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...saved, exp: Date.now() - 1 }));
+  assert.deepEqual(await (await verify(env, 'ada@wra.net', lastCode())).json(), { error: 'expired' });
+  // a new code replaces the old one
+  await startSignIn(env, 'ada@wra.net');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('the test-only "show the code" switch works only on this computer', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key', DEV_SHOW_CODE: 'yes' });
+  const live = await (await startSignIn(env, 'ada@wra.net')).json();
+  assert.deepEqual(live, { ok: true }, 'on ai.wrastem.com the code is emailed, never shown');
+  assert.equal(resend.sent.length, 1);
+  const local = await (await startSignIn(env, 'ada@wra.net', { host: 'http://localhost:8787' })).json();
+  assert.match(local.dev_code, /^\d{6}$/);
+  assert.equal(resend.sent.length, 1, 'no email in test mode');
+  assert.equal((await verify(env, 'ada@wra.net', local.dev_code)).status, 200);
+});
+
+test('when the code email fails, the page is told', async () => {
+  resend.sent = [];
+  for (const over of [{ RESEND_API_KEY: undefined }, { RESEND_API_KEY: 'k' }]) {
+    resend.status = over.RESEND_API_KEY ? 500 : 200;
+    const res = await startSignIn(makeEnv(over), 'ada@wra.net');
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { error: 'email_failed' });
+  }
+  resend.status = 200;
+});
+
+test('a school code signs in, whatever the capitals and dashes', async () => {
+  const env = makeEnv({ SCHOOL_CODES: 'HUDSON-4821 = Hudson Middle School; short=Too Short\nMAPLE-1193=Maple Elementary' });
+  const ok = await quiet(() => call(env, '/auth/school', { body: { code: ' hudson 4821 ' } }));
+  assert.equal(ok.status, 200);
+  const s = await ok.json();
+  assert.equal(s.name, 'Hudson Middle School');
+  assert.equal((await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Authorization: `Bearer ${s.token}` } })).status, 200);
+  for (const code of ['HUDSON-4822', 'short', '', 'Hudson Middle School']) {
+    const r = await call(env, '/auth/school', { body: { code } });
+    assert.equal(r.status, 400, code);
+    assert.deepEqual(await r.json(), { error: 'wrong_code' });
+  }
+});
+
+test('sign-in tries are rate limited per visitor and per email', async () => {
+  const keys = [];
+  const env = makeEnv({ RESEND_API_KEY: 'k', AUTH_LIMITER: { async limit({ key }) { keys.push(key); return { success: !key.startsWith('verify') && !key.startsWith('school') }; } } });
+  resend.sent = [];
+  await startSignIn(env, 'ada@wra.net', { headers: { 'cf-connecting-ip': '203.0.113.7' } });
+  assert.equal((await verify(env, 'ada@wra.net', '123456')).status, 429);
+  assert.equal((await call(env, '/auth/school', { body: { code: 'x' }, headers: { 'cf-connecting-ip': '203.0.113.7' } })).status, 429);
+  assert.deepEqual(keys, ['start:203.0.113.7', 'start:ada@wra.net', 'verify:ada@wra.net', 'school:203.0.113.7']);
+});
+
+test('without its secret or code store, sign-in says it is not set up', async () => {
+  for (const over of [{ SESSION_SECRET: undefined }, { AUTH: undefined }]) {
+    const res = await quiet(() => call(makeEnv(over), '/auth/start', { body: { email: 'ada@wra.net' } }));
+    assert.equal(res.status, 503);
+  }
+  assert.equal((await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } })).status, 401);
 });
