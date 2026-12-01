@@ -170,8 +170,11 @@ export async function signIn(path, body, request, env, visitor) {
     if (!(await under('start:' + email))) return [{ error: 'slow_down' }, 429];
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
     const exp = Date.now() + CODE_MINUTES * 6e4;
-    // a new code replaces the last one
-    await env.AUTH.put(key, JSON.stringify({ h: await sign(env, `code:${email}:${code}`), exp, tries: 0 }), { expiration: Math.ceil(exp / 1000) });
+    // Each code gets its own key (named by its keyed hash), so a code that was just emailed always
+    // works, even when the teacher asked twice in a row: KV is eventually consistent, and a shared
+    // record could still hold the older code when they type the newer one. `key` holds the tries.
+    await env.AUTH.put(key, JSON.stringify({ exp, tries: 0 }), { expiration: Math.ceil(exp / 1000) });
+    await env.AUTH.put(`${key}:${await sign(env, `code:${email}:${code}`)}`, JSON.stringify({ exp }), { expiration: Math.ceil(exp / 1000) });
     const domain = email.slice(email.indexOf('@') + 1);
     if (devMode(request, env)) {
       console.log(JSON.stringify({ sign_in: 'code_shown_dev', email, code }));
@@ -185,17 +188,21 @@ export async function signIn(path, body, request, env, visitor) {
   if (path === '/auth/verify') {
     if (!(await under('verify:' + email))) return [{ error: 'slow_down' }, 429];
     const saved = await env.AUTH.get(key, { type: 'json' });
-    if (!saved || saved.exp < Date.now()) return [{ error: 'expired' }, 400];
+    if (saved && saved.tries >= MAX_TRIES) return [{ error: 'expired' }, 400];
     const code = String(body.code ?? '').replace(/\D/g, '');
-    if (code.length === 6 && same(saved.h, await sign(env, `code:${email}:${code}`))) {
-      await env.AUTH.delete(key);
+    const codeKey = code.length === 6 ? `${key}:${await sign(env, `code:${email}:${code}`)}` : null;
+    const hit = codeKey && (await env.AUTH.get(codeKey, { type: 'json' }));
+    if (hit && hit.exp >= Date.now()) {
+      await Promise.all([env.AUTH.delete(codeKey), env.AUTH.delete(key)]);
       console.log(JSON.stringify({ sign_in: 'email', domain: email.slice(email.indexOf('@') + 1) }));
       return session(env, email, email);
     }
+    if (!saved || saved.exp < Date.now()) return [{ error: 'expired' }, 400];
     const tries = saved.tries + 1;
-    if (tries >= MAX_TRIES) { await env.AUTH.delete(key); return [{ error: 'too_many' }, 400]; }
-    // KV can't keep anything for under a minute, so a code in its last minute keeps one more
+    // KV can't keep anything for under a minute, so a code in its last minute keeps one more.
+    // After the fifth wrong try the record stays (marked used up) so no code for this email works.
     await env.AUTH.put(key, JSON.stringify({ ...saved, tries }), { expiration: Math.max(Math.ceil(saved.exp / 1000), Math.ceil(Date.now() / 1000) + 61) });
+    if (tries >= MAX_TRIES) return [{ error: 'too_many' }, 400];
     return [{ error: 'wrong_code', left: MAX_TRIES - tries }, 400];
   }
   return [{ error: 'not_found' }, 404];

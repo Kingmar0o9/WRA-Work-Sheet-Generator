@@ -550,7 +550,7 @@ test('a school email gets a code by email; the right code signs in once', async 
   assert.deepEqual(resend.sent[0].to, ['ada@wra.net']);
   const code = lastCode();
   assert.match(resend.sent[0].subject, new RegExp(code));
-  assert.doesNotMatch(env.AUTH.m.get('code:ada@wra.net'), new RegExp(code), 'only a hash of the code is stored');
+  for (const [k, v] of env.AUTH.m) assert.doesNotMatch(k + v, new RegExp(code), 'only a hash of the code is stored');
   const good = await verify(env, 'ada@wra.net', code.slice(0, 3) + ' ' + code.slice(3));
   assert.equal(good.status, 200);
   const s = await good.json();
@@ -676,12 +676,34 @@ test('wrong codes count down, and the fifth wrong try ends the code', async () =
   assert.deepEqual(await (await verify(env, 'ada@wra.net', code)).json(), { error: 'expired' });
 });
 
+test('asking twice in a row: the newest code works (and so does the first, until it is used)', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const first = lastCode();
+  await startSignIn(env, 'ada@wra.net');
+  const second = lastCode();
+  // KV is eventually consistent: the shared record may still be the first one when the second code is typed
+  const fresh = env.AUTH.m.get('code:ada@wra.net');
+  env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...JSON.parse(fresh), tries: 0 }));
+  assert.equal((await verify(env, 'ada@wra.net', second)).status, 200);
+  if (first !== second) assert.equal((await (await verify(env, 'ada@wra.net', second)).json()).error, 'expired', 'a used code is gone');
+});
+
+test('after five wrong tries no code for that email works, not even a newer-looking old one', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const code = lastCode(), wrong = code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) await verify(env, 'ada@wra.net', wrong);
+  assert.equal((await verify(env, 'ada@wra.net', code)).status, 400);
+});
+
 test('an old code stops working', async () => {
   resend.sent = [];
   const env = makeEnv({ RESEND_API_KEY: 'test-key' });
   await startSignIn(env, 'ada@wra.net');
-  const saved = JSON.parse(env.AUTH.m.get('code:ada@wra.net'));
-  env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...saved, exp: Date.now() - 1 }));
+  for (const [k, v] of [...env.AUTH.m]) if (k.startsWith('code:ada@wra.net')) env.AUTH.m.set(k, JSON.stringify({ ...JSON.parse(v), exp: Date.now() - 1 }));
   assert.deepEqual(await (await verify(env, 'ada@wra.net', lastCode())).json(), { error: 'expired' });
   // a new code replaces the old one
   await startSignIn(env, 'ada@wra.net');
