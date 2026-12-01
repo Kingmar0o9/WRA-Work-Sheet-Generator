@@ -208,7 +208,7 @@ The 3D kit model is coloured one distinct flat colour per part so students tell 
 
 **The One Face Rule.** Bricolage only. Hierarchy comes from size and weight (400 body, 600-700 labels, 800 display), never from a second family or from uppercase tracking.
 
-**The Printed Sheet Exception.** The letter-size worksheets and answer keys that the generator prints are the one place outside the chrome with their own type and colour: Poppins (self-hosted in `assets/fonts/poppins-*.woff2`, so it works offline), black-and-grey ink on white paper (#111 text, #555 to #aaa for small print and rules, 8-12px rounded boxes), because they must stay legible for students and photocopy cleanly in black and white. The generator's own tool bar follows the rest of this system (paper stock, ink, Bricolage, pills, sheets shown on the leaf field).
+**The Printed Sheet Exception.** The letter-size worksheets and answer keys that the generator prints are the one place outside the chrome with their own type and colour: Poppins (self-hosted in `assets/fonts/poppins-*.woff2`, so it works offline), black-and-grey ink on white paper (#111 text, #555 to #aaa for small print and rules, 8-12px rounded boxes), because they must stay legible for students and photocopy cleanly in black and white. The generator's own tool bar follows the rest of this system (paper stock, ink, Bricolage, pills, sheets shown on the leaf field). Below 760px the bar scrolls with the page instead of sticking, Download takes the full width, and the two other actions share one even row under it.
 
 ## Layout
 
@@ -249,7 +249,7 @@ The system is flat. Depth comes from the two grounds and from 2px rules, not fro
 - **Label lift** (`box-shadow: 0 4px 14px -6px rgba(0,0,0,.45)`): on the pill labels that point at model parts.
 
 ### Named Rules
-**The Flat Print Rule.** Panels, cards, buttons, tickets and chips have no shadow. If something needs separation, give it a 2px ink rule or a ground change.
+**The Flat Print Rule.** Panels, cards, buttons, tickets, chips and the Standards AI question box have no shadow. If something needs separation, give it a 2px ink rule or a ground change.
 
 ## Shapes
 
@@ -311,7 +311,16 @@ One footer on every page: ink ground, 5:7 grid. Left, the large wordmark with th
 - **Code field:** one input (never six boxes), `inputmode="numeric"` and `autocomplete="one-time-code"`, 800 weight with wide tracking and tabular numerals, about 11ch wide.
 - **States:** errors in coral under the field, naming the problem and the fix (an unregistered email: "We couldn't find that email…", never which part was wrong); a leaf-ruled notice for "You're signed out on this browser."; a sun draft sticker shows the code in local test copies only. Under the email step, below the 2px rule: the school-code switch, "No kit yet? Request kits", and a smaller "Need help?" line.
 - **Returning visitors:** a tool page with no saved sign-in hides both the tool and the prompt (`teacher-check`) for up to 2.5 seconds while it asks the server about the cookie, so a signed-in teacher never sees the sign-in prompt flash.
-- **Sign out:** a pill in the tool's header (in the Menu on small screens). On Standards AI, signed-in pages fold the links into the Menu below 1240px and drop the header title, to make room.
+- **Sign out:** a pill in the tool's header (in the Menu on small screens; on the generator below 760px, a plain underlined link beside the name). On Standards AI, signed-in pages fold the links into the Menu below 1240px and drop the header title, to make room.
+
+### Forms
+A form is one white panel on paper: 2px ink rule, 16px corners, padding clamp(20px, 3.2vw, 40px). The sign-in panel and the Request kits form are the same panel. Fields inside are spaced 24px apart, never ruled; at most one 2px rule sets a closing block apart (the agreement on the request form, the other way in on sign-in). Label 800 at 1.05rem over an optional soft-ink hint (0.88rem) over the input: white, 2px ink border, 12px corners, 52px tall, leaf caret, sunflower focus outline. Errors sit under their own field in coral, 700. The primary button is ink, and goes full width on phones.
+
+### Legal Pages
+Privacy and Accessibility: a leaf hero, then a sticky contents list (4:8) beside the text, which opens with a white short-version panel. Below 900px the order is short version, contents, full text.
+
+### Touch
+On touch screens (`pointer: coarse`) every control outside running text is at least 44px tall: footer links, the Menu button, part chips, viewer buttons, contents rows. Taps show the control's own pressed state, not the browser's grey flash.
 
 ### Focus and Selection
 Focus is a 3px solid outline offset 3px with a 6px corner: ink on paper, sunflower on leaf. Selection is sunflower with ink text.
@@ -335,5 +344,7 @@ Focus is a 3px solid outline offset 3px with a 6px corner: ink on paper, sunflow
 - **Don't** add a second typeface, uppercase tracked labels, or small text above headlines.
 - **Don't** put shadows on panels, cards, buttons, tickets or chips; use a rule or a ground change.
 - **Don't** let values float as loose stat blocks; they belong in ruled cells.
+- **Don't** mark a quote or note with a bar down one side of a rounded box; give it a ground change or a full rule.
+- **Don't** rule every row of a form that already has boxed inputs; space the fields inside one panel.
 - **Don't** use plum for anything but "not yet", or sunflower on paper as an action.
 - **Don't** build the edu-template hero of headline, stock illustration and three equal feature cards.

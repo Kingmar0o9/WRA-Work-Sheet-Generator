@@ -114,7 +114,7 @@ body{margin:0;font-family:'Poppins',Arial,sans-serif;color:#111;background:var(-
 .bar a.brand svg{width:26px;height:26px}
 .bar .tb-title{font-weight:700;font-size:1.02rem;letter-spacing:-.02em;color:var(--ink-2);padding-left:14px;border-left:2px solid var(--ink);line-height:1.2}
 .bar .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:.45em;min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 .92rem/1 var(--sans);letter-spacing:-.01em;cursor:pointer;text-decoration:none;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:.45em;min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 .92rem/1 var(--sans);letter-spacing:-.01em;cursor:pointer;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .pill:hover{background:var(--ink);color:var(--stock)}
 .pill.primary{background:var(--ink);color:var(--stock);min-height:46px;padding:0 20px}
 .pill.primary:hover{background:var(--leaf-deep);border-color:var(--leaf-deep)}
@@ -135,6 +135,7 @@ details.more summary:hover{color:var(--ink)}
 .tb-opt label,.tb-opt .lbl{font-weight:800;font-size:.95rem}
 .tb-opt .help{font-size:.85rem;color:var(--ink-2);line-height:1.35}
 .more>.help{font-size:.85rem;color:var(--ink-2);line-height:1.35;margin:0 0 12px}
+.more a{color:var(--ink);font-weight:700;text-underline-offset:.2em;text-decoration-thickness:2px}
 .tb-opt .tb-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tb-opt input{width:6.5em;min-height:42px;padding:0 12px;border:2px solid var(--ink);border-radius:999px;background:var(--stock);color:var(--ink);font:700 1rem var(--sans);font-variant-numeric:tabular-nums;text-align:center}
 .tb-opt input[aria-invalid="true"]{border-color:var(--coral)}
@@ -142,12 +143,27 @@ details.more summary:hover{color:var(--ink)}
 .tb-opt .err:empty{display:none}
 .tb-opt p{margin:0}
 @media (max-width:760px){
+  /* phones: the bar scrolls away with the page (stuck, it covered a quarter of the screen), the
+     download button takes the full width, the two other actions share the row under it, and
+     Sign out moves up beside the name as a plain link */
+  .bar{position:static}
+  .bar .row{position:relative}
+  .bar a.brand{min-height:44px}
   .bar .tb-title{display:none}
-  .bar .acts{margin-left:0;width:100%}
+  .bar .acts{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bar .acts .pill{justify-content:center}
+  .bar .acts .pill.primary{grid-column:1/-1;min-height:48px}
+  .bar .acts a.pill{position:absolute;right:clamp(14px,3vw,28px);top:10px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-2);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:2px}
+  .bar .acts a.pill:hover{background:none;color:var(--ink)}
+  #status{grid-column:1/-1}
+  #status:empty{display:none}
   .pill{min-height:44px;font-size:.88rem;padding:0 14px}
+  details.more summary{min-height:44px;padding:4px 0 8px;line-height:1.3}
   .tb-grid{grid-template-columns:1fr}
   .tb-opt+.tb-opt{padding-left:0;border-left:0;border-top:2px solid var(--ink)}
 }
+/* a phone on its side: the same, so the sheet is not squeezed under a stuck bar */
+@media (max-height:520px){.bar{position:static}}
 #out{padding:24px 0}
 
 /* signed out: the sign-in prompt on the leaf field instead of the worksheets */

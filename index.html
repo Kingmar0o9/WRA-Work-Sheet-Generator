@@ -250,6 +250,8 @@
 .chips .sep{flex-basis:100%;height:6px}
 .chips .more{border-color:var(--ink-2);color:var(--ink-2)}
 .chips-cap{flex-basis:100%;font-size:.82rem;font-weight:700;color:var(--ink-2);margin:0 0 2px}
+/* fingers: the part picker and the model's own buttons are 44px tall */
+@media (pointer:coarse){.chips button,.viewer-tools button{min-height:44px}.chips button{padding:0 16px}}
 
 /* what the picked part does */
 .info{margin-top:24px;min-height:190px;padding:20px 22px 22px;border:2px solid var(--rule);border-radius:16px;background:#fff;scroll-margin-bottom:16px}
