@@ -681,13 +681,64 @@ test('asking twice in a row: the newest code works (and so does the first, until
   const env = makeEnv({ RESEND_API_KEY: 'test-key' });
   await startSignIn(env, 'ada@wra.net');
   const first = lastCode();
-  await startSignIn(env, 'ada@wra.net');
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
   const second = lastCode();
   // KV is eventually consistent: the shared record may still be the first one when the second code is typed
   const fresh = env.AUTH.m.get('code:ada@wra.net');
   env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...JSON.parse(fresh), tries: 0 }));
   assert.equal((await verify(env, 'ada@wra.net', second)).status, 200);
   if (first !== second) assert.equal((await (await verify(env, 'ada@wra.net', second)).json()).error, 'expired', 'a used code is gone');
+});
+
+// the clock, moved forward for a test (Date.now is what the server reads)
+async function later(ms, fn) { const real = Date.now; Date.now = () => real() + ms; try { return await fn(); } finally { Date.now = real; } }
+
+test('one sign-in, one email: a repeat for the same address within a few seconds sends nothing more', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  // a double tap: both requests arrive together
+  const both = await Promise.all([startSignIn(env, 'ada@wra.net'), startSignIn(env, 'Ada@WRA.net')]);
+  assert.deepEqual(both.map((r) => r.status), [200, 200]);
+  for (const r of both) assert.deepEqual(await r.json(), { ok: true }, 'the repeat looks the same to the page');
+  assert.equal(resend.sent.length, 1, 'one email');
+  // the reply was lost on the way back, and the teacher pressed the button again
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 200);
+  assert.equal(resend.sent.length, 1, 'still one email');
+  // the code in the inbox works
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('the repeat window is short: "send a new code" half a minute later sends one, and both codes work', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const first = lastCode();
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
+  assert.equal(resend.sent.length, 2);
+  const second = lastCode();
+  assert.equal((await later(31e3, () => verify(env, 'ada@wra.net', first))).status, 200, 'the first code still works');
+  if (first !== second) {
+    await later(32e3, () => startSignIn(env, 'bob@wra.net'));
+    assert.equal(resend.sent.length, 3, 'another address is never held back');
+  }
+});
+
+test('a failed code email does not hold back the next try', async () => {
+  resend.sent = []; resend.status = 500;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 502);
+  resend.status = 200;
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 200);
+  assert.equal(resend.sent.length, 2, 'the retry is really sent');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('a repeat never turns "not registered" into ok', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  const [a, b] = await Promise.all([startSignIn(env, 'nobody@gmail.com'), startSignIn(env, 'nobody@gmail.com')]);
+  assert.deepEqual([a.status, b.status], [403, 403]);
+  assert.equal(resend.sent.length, 0);
 });
 
 test('after five wrong tries no code for that email works, not even a newer-looking old one', async () => {
@@ -706,7 +757,7 @@ test('an old code stops working', async () => {
   for (const [k, v] of [...env.AUTH.m]) if (k.startsWith('code:ada@wra.net')) env.AUTH.m.set(k, JSON.stringify({ ...JSON.parse(v), exp: Date.now() - 1 }));
   assert.deepEqual(await (await verify(env, 'ada@wra.net', lastCode())).json(), { error: 'expired' });
   // a new code replaces the old one
-  await startSignIn(env, 'ada@wra.net');
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
   assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
 });
 

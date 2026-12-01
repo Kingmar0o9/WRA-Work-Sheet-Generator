@@ -187,6 +187,9 @@ teacher to sign in once. There are no passwords:
   `wrastem.com/sign-in/` and gets a 6-digit code by email (it works for 10 minutes, and 5 wrong
   tries end it). A code, not a link, because school email often opens on a phone while the tool is
   on a Chromebook, and school mail filters open links by themselves.
+  One sign-in sends one email: if the same address asks again within 20 seconds (a double tap,
+  or a reply lost on a slow network), the server answers "ok" and sends nothing more, since the
+  code on its way still works. The page waits 30 seconds before it offers "send a new code".
 - **School code:** or they type a code you gave their school, like `HUDSON-4821`.
 
 They then stay signed in on that browser: every visit renews the sign-in for another 30 days, so
@@ -231,6 +234,8 @@ Where things are kept:
 
 - **Registered teachers:** `teacher:<email>` in the `AUTH` KV store, until you delete them.
 - **Codes:** in the same store, as a scrambled hash, for 10 minutes at most.
+- **When a code was last sent:** `sent:<email>`, the time only, for one minute (so a repeat
+  within 20 seconds sends no second email).
 - **Sessions:** nowhere on the server. A session is a note signed with the `SESSION_SECRET`
   secret. The server puts it in a cookie (below), and the page keeps a copy in its local storage.
   `/ask` refuses questions without one. Changing `SESSION_SECRET` signs everyone out at once.

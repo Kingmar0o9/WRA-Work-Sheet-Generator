@@ -26,6 +26,15 @@
 // cookie. Each visit renews it for 30 days. Changing SESSION_SECRET signs everyone out at once.
 
 const CODE_MINUTES = 10, MAX_TRIES = 5, SESSION_DAYS = 30;
+// A second "send me a code" for the same address this soon after the first is a repeat (a double
+// tap, or a reply that got lost on a slow network and the button pressed again): it is answered
+// "ok" and no second email goes out, since the code already sent still works. Shorter than the
+// sign-in page's 30-second wait before "send a new code", so a code asked for on purpose is sent.
+const REPEAT_SECONDS = 20;
+// Requests that land on this same copy of the server see each other at once; KV (shared by all
+// copies, but eventually consistent) catches most of the rest. Kept per code store, so each
+// store (and each test) has its own: store -> (email -> when its code was claimed)
+const claims = new WeakMap();
 // One visitor may hear "that email isn't registered" this many times a day; after that every
 // address gets "slow down", so nobody can use the form to find out who requested a kit.
 const MAX_MISSES = 10;
@@ -167,22 +176,43 @@ export async function signIn(path, body, request, env, visitor) {
       await env.AUTH.put(missKey, String(misses + 1), { expirationTtl: 86400 });
       return [{ error: 'not_registered' }, 403];
     }
-    if (!(await under('start:' + email))) return [{ error: 'slow_down' }, 429];
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
-    const exp = Date.now() + CODE_MINUTES * 6e4;
-    // Each code gets its own key (named by its keyed hash), so a code that was just emailed always
-    // works, even when the teacher asked twice in a row: KV is eventually consistent, and a shared
-    // record could still hold the older code when they type the newer one. `key` holds the tries.
-    await env.AUTH.put(key, JSON.stringify({ exp, tries: 0 }), { expiration: Math.ceil(exp / 1000) });
-    await env.AUTH.put(`${key}:${await sign(env, `code:${email}:${code}`)}`, JSON.stringify({ exp }), { expiration: Math.ceil(exp / 1000) });
-    const domain = email.slice(email.indexOf('@') + 1);
-    if (devMode(request, env)) {
-      console.log(JSON.stringify({ sign_in: 'code_shown_dev', email, code }));
-      return [{ ok: true, dev_code: code }, 200];
+    // a repeat (see REPEAT_SECONDS). Test copies show the code instead of emailing it, so they always get a new one.
+    const dev = devMode(request, env), sentKey = 'sent:' + email, now = Date.now();
+    if (!claims.has(env.AUTH)) claims.set(env.AUTH, new Map());
+    const recent = claims.get(env.AUTH);
+    if (!dev) {
+      for (const [e, at] of recent) if (at < now - REPEAT_SECONDS * 1000) recent.delete(e);
+      const repeat = () => { console.log(JSON.stringify({ sign_in: 'repeat_not_resent', domain: email.slice(email.indexOf('@') + 1) })); return [{ ok: true }, 200]; };
+      if (recent.has(email)) return repeat();
+      recent.set(email, now); // claimed before anything is awaited, so a request arriving alongside sees it
+      const last = Number(await env.AUTH.get(sentKey)) || 0;
+      if (last > now - REPEAT_SECONDS * 1000) return repeat();
+      // KV keeps nothing for under a minute; the time inside says whether it is still a repeat
+      await env.AUTH.put(sentKey, String(now), { expirationTtl: 60 });
     }
-    if (!(await sendCode(env, email, code))) return [{ error: 'email_failed' }, 502];
-    console.log(JSON.stringify({ sign_in: 'code_sent', domain }));
-    return [{ ok: true }, 200];
+    // the code email could not go out: let the next try send one
+    const unclaim = async () => { recent.delete(email); await env.AUTH.delete(sentKey); };
+    if (!(await under('start:' + email))) { if (!dev) await unclaim(); return [{ error: 'slow_down' }, 429]; }
+    try {
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
+      const exp = Date.now() + CODE_MINUTES * 6e4;
+      // Each code gets its own key (named by its keyed hash), so a code that was just emailed always
+      // works, even when the teacher asked twice in a row: KV is eventually consistent, and a shared
+      // record could still hold the older code when they type the newer one. `key` holds the tries.
+      await env.AUTH.put(key, JSON.stringify({ exp, tries: 0 }), { expiration: Math.ceil(exp / 1000) });
+      await env.AUTH.put(`${key}:${await sign(env, `code:${email}:${code}`)}`, JSON.stringify({ exp }), { expiration: Math.ceil(exp / 1000) });
+      const domain = email.slice(email.indexOf('@') + 1);
+      if (dev) {
+        console.log(JSON.stringify({ sign_in: 'code_shown_dev', email, code }));
+        return [{ ok: true, dev_code: code }, 200];
+      }
+      if (!(await sendCode(env, email, code))) { await unclaim(); return [{ error: 'email_failed' }, 502]; }
+      console.log(JSON.stringify({ sign_in: 'code_sent', domain }));
+      return [{ ok: true }, 200];
+    } catch (err) {
+      if (!dev) await unclaim().catch(() => {});
+      throw err;
+    }
   }
 
   if (path === '/auth/verify') {
