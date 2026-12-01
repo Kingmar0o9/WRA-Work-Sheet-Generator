@@ -32,8 +32,29 @@ the bottom, and the buttons are the `data-part` buttons in the "Take a closer lo
 - If frames are slow, the viewer lowers its resolution, then switches back
   to the still pictures.
 - It draws only when something moves. Scrolling past it costs nothing.
+- The model file starts downloading at the same moment as the viewer code (a preload in
+  `index.html`; its `?v=` must match `ASSET_VERSION` in `src/cell-viewer.js`).
+- The check for real graphics is remembered on the device for two weeks, so it does not run
+  before every page draw.
 - Visitors can switch 3D on or off under the model. Adding `?3d=off` or
   `?3d=force` to the address does the same thing.
+
+## Pictures in smaller formats
+
+Every picture is offered in the newest format the browser can read. In the pages each one is a
+`<picture>`: an AVIF `<source>` first (and a WebP one for the kit photos), then the original file as
+the plain `<img>`, which older browsers use. AVIF is about half the size of the JPEG or WebP it
+stands in for.
+
+After adding or changing a picture, make the copies and bump the picture's `?v=`:
+
+```bash
+pip install "pillow>=11.3"
+python3 src/photos/make_variants.py     # add --force to remake everything
+```
+
+If a photo is swapped for a different one but keeps its file name, run the script with `--force`,
+or the `<picture>` will still show the AVIF and WebP copies of the old photo.
 
 ## Rebuilding the viewer
 
