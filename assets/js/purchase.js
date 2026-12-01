@@ -18,7 +18,7 @@
   });
 
   var rules = {
-    sets: function (v) { var n = Number(v); return n >= 1 && n <= 1000 && Math.floor(n) === n ? '' : 'Enter a whole number of sets, 1 or more.'; },
+    sets: function (v) { var n = Number(v); return n >= 1 && n <= 1000 && Math.floor(n) === n ? '' : 'Enter a whole number of sets, from 1 to 1000.'; },
     school: function (v) { return v.trim().length >= 2 ? '' : 'Enter the name of your school.'; },
     // the same test the server uses: only the characters real addresses are made of
     email: function (v) { v = v.trim(); return v.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(v) ? '' : 'Enter an email address so I can reply, like name@school.org.'; },
@@ -90,7 +90,7 @@
           return;
         }
         if (res.status === 429) throw said('That was sent a few times in a row. Wait a minute, then press Send again.');
-        if (res.body && res.body.fields) { res.body.fields.forEach(function (f) { if (rules[f]) check(f); }); throw said('Please check the highlighted answers.'); }
+        if (res.body && res.body.fields) { res.body.fields.forEach(function (f) { if (rules[f]) check(f); }); throw said('Some answers need another look. Fix the ones marked above, then press Send again.'); }
         throw said('Something went wrong on the server, so your request wasn’t sent. Please press Send again in a minute.');
       })
       .catch(function (err) {
