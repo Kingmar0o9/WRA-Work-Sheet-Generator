@@ -90,7 +90,7 @@
           return;
         }
         if (res.status === 429) throw said('That was sent a few times in a row. Wait a minute, then press Send again.');
-        if (res.body && res.body.fields) { res.body.fields.forEach(function (f) { if (rules[f]) check(f); }); throw said('Please check the highlighted answers.'); }
+        if (res.body && Array.isArray(res.body.fields) && res.body.fields.length) { res.body.fields.forEach(function (f) { if (rules[f]) check(f); }); throw said('Please check the highlighted answers.'); }
         throw said('Something went wrong on the server, so your request wasn’t sent. Please press Send again in a minute.');
       })
       .catch(function (err) {
