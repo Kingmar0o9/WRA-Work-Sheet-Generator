@@ -19,7 +19,7 @@
      come from the browser's own cache, so this costs no extra download.
 
    To ship a change to this file's rules, bump VERSION: old caches are deleted on the next visit. */
-var VERSION = '2026-11-30a';
+var VERSION = '2026-12-01m';
 var PAGES = 'wra-pages-' + VERSION;
 var FILES = 'wra-files-' + VERSION;
 var MAX_FILES = 120;
