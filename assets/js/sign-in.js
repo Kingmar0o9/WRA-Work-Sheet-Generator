@@ -15,7 +15,11 @@
   var email = '';
 
   function $(id) { return document.getElementById(id); }
-  function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  // (a mangled address, like ?next=%, must not stop the page: it just counts as no answer)
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
+    try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; }
+  }
   function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked: the cookie still works */ } }
   var next = TOOLS[param('next')] || '';
 
