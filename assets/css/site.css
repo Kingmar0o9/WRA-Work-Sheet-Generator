@@ -26,6 +26,9 @@ a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .on-leaf :focus-visible,.site-foot :focus-visible{outline-color:var(--sun)}
 img{display:block;max-width:100%;height:auto}
+/* <picture> offers each image in newer, smaller formats. It takes no box of its own, so layout is the same as a bare <img>. */
+picture{display:contents}
+picture>source{display:none}
 h1,h2,h3{font-weight:800;line-height:.98;letter-spacing:-.035em;margin:0;text-wrap:balance}
 p{margin:0;text-wrap:pretty}
 [hidden]{display:none!important}

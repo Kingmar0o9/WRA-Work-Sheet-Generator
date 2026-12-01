@@ -36,6 +36,7 @@
     '.g-track{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0;padding:0;list-style:none;overscroll-behavior:contain}' +
     '.g-track::-webkit-scrollbar{display:none}' +
     '.g-track li{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:0 clamp(12px,7vw,96px)}' +
+    '.g-track picture{display:contents}.g-track source{display:none}' +
     '.g-track img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:16px;background:#dcdcdc}' +
     '.g-prev,.g-next{position:absolute;top:50%;transform:translateY(-50%);padding:0;width:52px;height:52px;background:var(--ink,#13261C)}' +
     '.g-prev{left:clamp(8px,2vw,24px)}.g-next{right:clamp(8px,2vw,24px)}' +
@@ -61,9 +62,13 @@
     for (var i = 0; i < PHOTOS.length; i++) {
       // Each photo comes in two sizes; the browser picks the smaller one when it fills the screen
       // (laptops, Chromebooks, slow phones), which is about half the download.
-      slides += '<li><img alt="' + PHOTOS[i].alt + '" data-src="' + BASE + PHOTOS[i].f + '-1000.jpg' + VER + '"' +
-        ' data-srcset="' + BASE + PHOTOS[i].f + '-1000.jpg' + VER + ' 1000w, ' + BASE + PHOTOS[i].f + '.jpg' + VER + ' 1600w"' +
-        ' sizes="min(100vw, calc((100vh - 150px) * 4 / 3))" width="1600" height="1200" decoding="async"></li>';
+      var big = BASE + PHOTOS[i].f, sizes = ' sizes="min(100vw, calc((100vh - 150px) * 4 / 3))"';
+      var set = function (ext) { return big + '-1000.' + ext + VER + ' 1000w, ' + big + '.' + ext + VER + ' 1600w'; };
+      // Newest format the browser can read: AVIF, then WebP, then the JPEG (each about a third smaller than the next).
+      slides += '<li><picture><source type="image/avif" data-srcset="' + set('avif') + '"' + sizes + '>' +
+        '<source type="image/webp" data-srcset="' + set('webp') + '"' + sizes + '>' +
+        '<img alt="' + PHOTOS[i].alt + '" data-src="' + big + '-1000.jpg' + VER + '" data-srcset="' + set('jpg') + '"' + sizes +
+        ' width="1600" height="1200" decoding="async"></picture></li>';
       strip += '<button type="button" class="g-thumb" data-i="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + PHOTOS.length + '"><img alt="" src="' + BASE + PHOTOS[i].f + '-thumb.jpg' + VER + '" width="320" height="240"></button>';
     }
     dlg.innerHTML =
@@ -105,10 +110,11 @@
   function load(i) {
     for (var k = i - 1; k <= i + 1; k++) {
       if (k < 0 || k >= PHOTOS.length) continue;
-      var img = track.children[k].firstChild;
+      var pic = track.children[k].firstChild, parts = pic.children, img = parts[parts.length - 1];
       if (img.getAttribute('data-src')) {
-        img.srcset = img.getAttribute('data-srcset'); img.src = img.getAttribute('data-src');
-        img.removeAttribute('data-srcset'); img.removeAttribute('data-src');
+        // the <source> lines first, so the browser chooses once, with every format on the table
+        for (var n = 0; n < parts.length; n++) { parts[n].srcset = parts[n].getAttribute('data-srcset'); parts[n].removeAttribute('data-srcset'); }
+        img.src = img.getAttribute('data-src'); img.removeAttribute('data-src');
       }
     }
   }

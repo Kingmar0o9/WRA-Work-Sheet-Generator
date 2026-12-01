@@ -153,6 +153,7 @@ details.more summary:hover{color:var(--ink)}
 /* signed out: the sign-in prompt on the leaf field instead of the worksheets */
 .gate{display:none}
 .teacher-out .gate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;margin:0 auto;padding:clamp(40px,7vw,96px) clamp(14px,3vw,28px);font-family:var(--sans);color:var(--on-leaf)}
+.gate picture{display:contents}.gate source{display:none}
 .gate img{display:block;width:100%;height:auto;border-radius:22px;background:#dcdcdc}
 @media (max-width:860px){.teacher-out .gate{grid-template-columns:1fr}.gate img{max-width:520px}}
 .teacher-out .bar .acts,.teacher-out details.more,.teacher-out #out,
@@ -305,7 +306,7 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
     <p class="go"><a href="../sign-in/?next=worksheets">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
     <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser, and the generator keeps working offline.</p>
   </div>
-  <img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall.">
+  <picture><source type="image/avif" srcset="../assets/img/photos/kit-assembled-angle-1000.avif?v=20261115c"><source type="image/webp" srcset="../assets/img/photos/kit-assembled-angle-1000.webp?v=20261115c"><img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall."></picture>
 </section>
 <div id="out"></div>
 
