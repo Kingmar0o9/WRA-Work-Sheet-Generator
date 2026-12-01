@@ -64,7 +64,8 @@ h1,h2,h3{line-height:1.02}
 .contents a[aria-current]{color:var(--ink);padding-left:6px}
 .contents a[aria-current]::after{transform:translateY(-50%) scale(1)}
 .policy{max-width:68ch;min-width:0}
-.short{border:2px solid var(--rule);border-radius:18px;padding:22px 24px;background:#fff}
+.short{border:2px solid var(--rule);border-radius:16px;padding:22px 24px;background:#fff}
+.short:focus{outline:0}
 .short h2{font-size:1.5rem}
 .short ul{margin:12px 0 0;padding-left:1.2em}
 .short li+li{margin-top:6px}
@@ -85,6 +86,16 @@ h1,h2,h3{line-height:1.02}
   .contents li{break-inside:avoid}
 }
 @media (max-width:560px){.contents ol{columns:1}}
+/* One column: the short version comes first, then the contents, then the full text. Older browsers
+   without display:contents keep the contents list on top, as before. */
+@supports (display:contents){@media (max-width:900px){
+  .policy-grid{row-gap:0}
+  .policy{display:contents}
+  .policy>*{order:2;max-width:68ch;min-width:0}
+  .policy>.short{order:0}
+  .side{order:1;margin-top:36px}
+}}
+@media (pointer:coarse){.contents a{padding-top:11px;padding-bottom:11px}}
 @media print{.side,.to-top{display:none}.policy-grid{display:block}.hero{background:none;color:var(--ink)}.hero .lede,.hero .meta{color:var(--ink)}.policy section{content-visibility:visible}}
 </style>
 </head>
@@ -128,8 +139,8 @@ h1,h2,h3{line-height:1.02}
       </ol>
     </nav>
     </aside>
-    <article class="policy" id="statement">
-      <div class="short">
+    <article class="policy">
+      <div class="short" id="statement" tabindex="-1">
       <h2>The short version</h2>
       <ul>
         <li>The goal is for wrastem.com to meet the Web Content Accessibility Guidelines (WCAG) 2.1, Level AA.</li>
