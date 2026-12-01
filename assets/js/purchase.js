@@ -80,8 +80,6 @@
           recap.appendChild(row('Reply to', data.email));
           // the server says so only when the thank-you email really went out
           if (res.body.confirmation === true) document.getElementById('confirm').hidden = false;
-          // and that this email may now sign in to the teacher tools
-          if (res.body.registered === true) document.getElementById('registered').hidden = false;
           document.getElementById('ask').hidden = true;
           var thanks = document.getElementById('thanks');
           thanks.hidden = false;

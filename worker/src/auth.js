@@ -249,7 +249,9 @@ export async function signIn(path, body, request, env, visitor) {
     const codeKey = code.length === 6 ? `${key}:${await sign(env, `code:${email}:${code}`)}` : null;
     const hit = codeKey && (await env.AUTH.get(codeKey, { type: 'json' }));
     if (hit && hit.exp >= Date.now()) {
-      await Promise.all([env.AUTH.delete(codeKey), env.AUTH.delete(key)]);
+      // the code is used up, so the next "send me a code" for this email is never taken for a repeat
+      if (claims.has(env.AUTH)) claims.get(env.AUTH).delete(email);
+      await Promise.all([env.AUTH.delete(codeKey), env.AUTH.delete(key), env.AUTH.delete('sent:' + email)]);
       console.log(JSON.stringify({ sign_in: forAdmin ? 'admin' : 'email', domain: email.slice(email.indexOf('@') + 1) }));
       return forAdmin ? adminPass(env, email) : session(env, email, email);
     }

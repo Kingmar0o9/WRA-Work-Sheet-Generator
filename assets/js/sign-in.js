@@ -11,7 +11,7 @@
   var TOOLS = { worksheets: '../cell-kit-generator/', 'standards-ai': '../standards-ai/' };
   var STEPS = ['step-email', 'step-code', 'step-school', 'step-done'];
   var OFFLINE = 'The sign-in server can’t be reached. Check your internet connection, then try again.';
-  var NOT_FOUND = 'We couldn’t find that email. Use the email you requested your kit with, or check it for typos.';
+  var NOT_FOUND = 'We couldn’t find that email. Sign-in opens once Mark confirms your kit, for the email you requested it with. Check it for typos, or reply to any email from WRA STEM Kits to ask.';
   var email = '';
 
   function $(id) { return document.getElementById(id); }

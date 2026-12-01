@@ -314,6 +314,8 @@ One footer on every page: ink ground, 5:7 grid. Left, the large wordmark with th
 - **Returning visitors:** a tool page with no saved sign-in hides both the tool and the prompt (`teacher-check`) for up to 2.5 seconds while it asks the server about the cookie, so a signed-in teacher never sees the sign-in prompt flash.
 - **Sign out:** a pill in the tool's header (in the Menu on small screens; on the generator below 760px, a plain underlined link beside the name). On Standards AI, signed-in pages fold the links into the Menu below 1240px and drop the header title, to make room.
 
+- **Admin page** (`/admin/`, Mark only, not linked, `noindex`): paper, the same header and footer. Signed out, the sign-in panel alone (email, then code). Signed in, 5:7: the white "Add a teacher" panel left, the list right as 2px-ruled rows (email in 800, a soft-ink line of school, date and how they were added, the note, a ghost **Remove** pill), with a search field above and a ruled list of the read-only overrides below. One column below 960px; on phones Remove sits under each row.
+
 ### Forms
 A form is one white panel on paper: 2px ink rule, 16px corners, padding clamp(20px, 3.2vw, 40px). The sign-in panel and the Request kits form are the same panel. Fields inside are spaced 24px apart, never ruled; at most one 2px rule sets a closing block apart (the agreement on the request form, the other way in on sign-in). Label 800 at 1.05rem over an optional soft-ink hint (0.88rem) over the input: white, 2px ink border, 12px corners, 52px tall, leaf caret, sunflower focus outline. Errors sit under their own field in coral, 700. The primary button is ink, and goes full width on phones.
 

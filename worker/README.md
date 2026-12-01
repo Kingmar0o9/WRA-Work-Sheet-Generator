@@ -180,8 +180,9 @@ address or a school network, are near `Who sent a kit request` in `src/index.js`
 
 ## Teacher sign-in (no passwords)
 
-The worksheet generator and Standards AI are for teachers who requested a kit, so they ask a
-teacher to sign in once. There are no passwords:
+The worksheet generator and Standards AI are for teachers whose kit you have confirmed, so they
+ask a teacher to sign in once. Sending the Request kits form does **not** let anyone in: you add
+the teacher on the admin page (below) once the kit is confirmed. There are no passwords:
 
 - **Email:** the teacher types the email they used on the Request kits form at
   `wrastem.com/sign-in/` and gets a 6-digit code by email (it works for 10 minutes, and 5 wrong
@@ -199,8 +200,8 @@ Who may sign in:
 
 | Who | Where it is set |
 |---|---|
-| **Registered teachers:** everyone who sent the Request kits form | added by the server itself, as `teacher:<email>` in the `AUTH` KV store (lowercased; with the date, the kit, the school and the number of sets). Requests marked "check this one" are not added; add them by hand if they're real |
-| Anyone you add or remove by hand | the commands below |
+| **Teachers on the list:** those you added once their kit was confirmed | the admin page, `wrastem.com/admin/` (below). Each is `teacher:<email>` in the `AUTH` KV store (lowercased; with the date, the kit, the school, your note and who added them). Entries saved by an older version of the server, when a request added its sender automatically, show as "kit request" |
+| Admins (they can also sign in to the tools) | the `ADMIN_EMAILS` secret (below) |
 | Overrides: any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
 | Overrides: single addresses | the `TEACHER_EMAILS` secret (several: commas) |
 | Overrides: everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
@@ -210,12 +211,47 @@ use that answer to find out who requested a kit, one visitor (IP address) gets i
 a day; after that every address gets "wait and try again", registered or not. On top of that, a
 visitor can make 5 sign-in tries a minute, and each email address 5 a minute.
 
-### Add or remove a teacher by hand
+### The admin page: add or remove teachers
 
-Run these from the `worker` folder (`--remote` means the live store, not a test copy on your computer):
+`wrastem.com/admin/` is your list of who may sign in. It isn't linked from the site and search
+engines are told not to list it, but that isn't what protects it: only an admin can sign in to it.
+
+**Make yourself an admin (once).** From the `worker` folder:
 
 ```bash
-# add (the value is a note for you; any text works)
+npx wrangler secret put ADMIN_EMAILS
+```
+
+and paste the admin addresses, separated by commas (for example your own two). Deploy the server
+after setting it. To remove an admin, set the secret again without them: their admin pass stops
+working at once.
+
+**Using it** (it works on a phone):
+
+1. Open `wrastem.com/admin/` and type your admin email. You get a 6-digit code by email, the same
+   way teachers do. The page then stays signed in on that browser for 7 days.
+2. Every kit request email has a **Teacher sign-in** line with a link, like
+   `wrastem.com/admin/?add=ada%40school.org&school=Hudson%20Middle%20School`. Once the kit is
+   confirmed, open it: the email and school are filled in. Add a note if you like ("paid, 2
+   sets") and press **Add teacher**. They can sign in straight away.
+3. The list shows everyone on it, newest first, with a search box (email, school or note). **Remove**
+   asks first, then takes them off; they are signed out the next time a tool checks in.
+4. Under the list, "Also allowed without being on the list" shows the overrides (domains,
+   `TEACHER_EMAILS`, the names of the schools with a school code, and the admins). These are
+   changed in `wrangler.jsonc` and the secrets, not on the page. School codes themselves are never
+   shown.
+
+The admin page signs in with its own pass, separate from a teacher's: a teacher's sign-in can never
+open it, and the pass is only kept in that browser's storage (no cookie). Changes are written to
+the Logs (`"admin":"add"` / `"remove"`, with who did it).
+
+### Add or remove a teacher by hand
+
+The admin page does the same thing. If you ever need the command line, run these from the
+`worker` folder (`--remote` means the live store, not a test copy on your computer):
+
+```bash
+# add (the value is a note for you; any text works. The admin page also saves it as metadata)
 npx wrangler kv key put --binding AUTH --remote "teacher:ada@school.org" '{"date":"2026-12-01","kit":"Plant Cell Kit","school":"Hudson Middle School","by":"Mark"}'
 # remove (they are signed out on their next visit)
 npx wrangler kv key delete --binding AUTH --remote "teacher:ada@school.org"
@@ -232,7 +268,7 @@ can't hear that until it is back online. To sign everyone out at once, set a new
 
 Where things are kept:
 
-- **Registered teachers:** `teacher:<email>` in the `AUTH` KV store, until you delete them.
+- **Teachers on the list:** `teacher:<email>` in the `AUTH` KV store, until you remove them.
 - **Codes:** in the same store, as a scrambled hash, for 10 minutes at most.
 - **When a code was last sent:** `sent:<email>`, the time only, for one minute (so a repeat
   within 20 seconds sends no second email).
@@ -267,8 +303,9 @@ Standards AI check is on the server.
    npx wrangler secret put SESSION_SECRET
    ```
 
-3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Optional: `npx wrangler secret put TEACHER_EMAILS`
-   and `npx wrangler secret put SCHOOL_CODES`.
+3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Set `npx wrangler secret put ADMIN_EMAILS` (your
+   admin addresses, comma separated) so you can use the admin page. Optional:
+   `npx wrangler secret put TEACHER_EMAILS` and `npx wrangler secret put SCHOOL_CODES`.
 4. Deploy the server **before** the website: `npx wrangler deploy`. The first deploy creates the
    `AUTH` KV store by itself (if Wrangler asks, say yes; or make it with
    `npx wrangler kv namespace create AUTH` and put the `id` it prints next to `"binding": "AUTH"`).
@@ -293,7 +330,7 @@ from a script with no website at all, gets a "forbidden" reply and uses no AI an
 no email. On top of that:
 
 - one visitor can ask at most 6 questions and send 3 kit requests a minute, and make 5 sign-in
-  tries a minute (each email address also gets 5 a minute);
+  tries a minute (each email address also gets 5 a minute); the admin page allows 30 a minute;
 - a question is only answered for a signed-in teacher (see "Teacher sign-in");
 - only small JSON messages are read (64 KB for a question, 16 KB for a request);
 - an email address may only contain the characters real addresses use, so nothing typed

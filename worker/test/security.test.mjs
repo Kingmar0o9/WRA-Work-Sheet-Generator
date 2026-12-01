@@ -721,6 +721,16 @@ test('one sign-in, one email: a repeat for the same address within a few seconds
   assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
 });
 
+test('signing out and straight back in gets a new code (a used code ends the repeat window)', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+  await startSignIn(env, 'ada@wra.net');
+  assert.equal(resend.sent.length, 2, 'a second email right away');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
 test('the repeat window is short: "send a new code" half a minute later sends one, and both codes work', async () => {
   resend.sent = []; resend.status = 200;
   const env = makeEnv({ RESEND_API_KEY: 'test-key' });
