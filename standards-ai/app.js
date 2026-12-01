@@ -21,7 +21,11 @@ async function loadData() {
   try {
     const cache = await caches.open('standards-ai-data-1');
     const hit = await cache.match(DATA_URL);
-    if (hit) return hit.json();
+    if (hit) {
+      // show the saved copy now, and quietly fetch the newest one for the next visit
+      fetch(DATA_URL).then((r) => (r.ok ? cache.put(DATA_URL, r) : null)).catch(() => {});
+      return hit.json();
+    }
     const res = await fetch(DATA_URL);
     if (res.ok) { cache.put(DATA_URL, res.clone()).catch(() => {}); return res.json(); }
   } catch { /* no Cache API here: just download */ }
@@ -233,7 +237,12 @@ async function ask(q) {
 
 const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.3) + 'px'; };
 form.addEventListener('submit', (e) => { e.preventDefault(); const q = input.value; input.value = ''; grow(); ask(q); });
-input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    // requestSubmit is missing on iPads before iPadOS 16: press the Ask button instead
+    if (form.requestSubmit) form.requestSubmit(); else send.click();
+  }
+});
 input.addEventListener('input', grow);
 document.querySelectorAll('.starters button').forEach((b) => b.addEventListener('click', () => ask(b.textContent)));
 $('#new-chat').addEventListener('click', () => { location.href = location.pathname; });
