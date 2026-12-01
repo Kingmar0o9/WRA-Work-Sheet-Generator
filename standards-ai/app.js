@@ -219,7 +219,7 @@ async function ask(q) {
       fill(box, { text: 'I couldn’t check that answer against the standards, so I won’t guess. Try asking it another way. Here’s where the topic shows up in the NGSS.', heard: out.interpreted || '', cited: (pes.length ? pes : local).slice(0, 2), focus, open: true });
       turns.push({ q, a: '' });
     } else {
-      fill(box, { text: 'AI answers are resting for today, so here are the standards that match, word for word.', note: 'The free daily allowance resets at midnight UTC.', cited: (pes.length ? pes : local).slice(0, 3), focus, open: true });
+      fill(box, { text: 'AI answers have reached today’s limit, so here are the standards that match, word for word.', note: 'The daily limit resets at midnight UTC.', cited: (pes.length ? pes : local).slice(0, 3), focus, open: true });
     }
   } catch {
     aiOn = false; setMeta();
