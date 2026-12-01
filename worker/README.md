@@ -180,8 +180,9 @@ address or a school network, are near `Who sent a kit request` in `src/index.js`
 
 ## Teacher sign-in (no passwords)
 
-The worksheet generator and Standards AI are for teachers who requested a kit, so they ask a
-teacher to sign in once. There are no passwords:
+The worksheet generator and Standards AI are for teachers who requested a kit. Anyone can try
+them first (see "Free tries" below); for unlimited use, they ask a teacher to sign in once.
+There are no passwords:
 
 - **Email:** the teacher types the email they used on the Request kits form at
   `wrastem.com/sign-in/` and gets a 6-digit code by email (it works for 10 minutes, and 5 wrong
@@ -256,6 +257,23 @@ The worksheet generator runs entirely in the browser and works offline, so its s
 on the device: it keeps out casual visitors, not someone who knows how to edit a web page. The
 Standards AI check is on the server.
 
+### Free tries
+
+Visitors who aren't signed in can try both tools before they sign in:
+
+- **Standards AI: 5 free questions**, counted on the server per visitor (IP address, or IPv6
+  /64 block, the same as the rate limits) in the `AUTH` KV store as `free:<visitor>`, for 30 days
+  from their first question. Each answer to such a visitor carries `"free_left"`; once none are
+  left, `/ask` answers `401 {"error": "signed_out", "free_left": 0}` and the page shows "Sign in"
+  and "Request kits to get teacher access". "hi" and "thanks" don't use one up. KV is eventually
+  consistent, so a couple of extra questions can slip through when sent at the same moment; the
+  6-a-minute limit keeps that small. Each free question is one KV write (the free plan allows
+  1,000 a day, shared with sign-in codes). Signed-in teachers have no limit. To change the number,
+  edit `FREE_QUESTIONS` in `src/index.js` (and `FREE` in `standards-ai/app.js`, which only shows it).
+- **Worksheet generator: 3 free worksheets** (3 version numbers; seeing one again is free),
+  counted in the browser (local storage, and a cookie for browsers that block storage), since the
+  generator works offline. Clearing them gives 3 more; that's accepted.
+
 ### Turn it on (about 10 minutes)
 
 1. Set up Resend first (see "The teacher's thank-you email" above). Sign-in codes are sent with
@@ -294,7 +312,8 @@ no email. On top of that:
 
 - one visitor can ask at most 6 questions and send 3 kit requests a minute, and make 5 sign-in
   tries a minute (each email address also gets 5 a minute);
-- a question is only answered for a signed-in teacher (see "Teacher sign-in");
+- a visitor who isn't signed in gets 5 free questions (see "Free tries"); after that, a question is
+  only answered for a signed-in teacher;
 - only small JSON messages are read (64 KB for a question, 16 KB for a request);
 - an email address may only contain the characters real addresses use, so nothing typed
   into the form can add other recipients;

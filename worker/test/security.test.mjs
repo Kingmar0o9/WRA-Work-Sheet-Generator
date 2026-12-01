@@ -525,19 +525,80 @@ const startSignIn = (env, email, opts = {}) => quiet(() => call(env, '/auth/star
 const verify = (env, email, code) => quiet(() => call(env, '/auth/verify', { body: { email, code } }));
 const lastCode = () => resend.sent.at(-1).text.match(/\b\d{6}\b/)[0];
 
-test('Standards AI answers only signed-in teachers', async () => {
+test('a bad or expired sign-in is treated as not signed in: it uses free questions', async () => {
   const forged = TOKEN.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
   for (const token of [null, 'nonsense', forged, mint({ who: 'a@wra.net', exp: Date.now() - 1 }), mint({ who: 'a@wra.net', exp: Date.now() + 864e5 }, 'another-secret')]) {
     const env = makeEnv();
     const res = await call(env, '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    assert.equal(res.status, 401, String(token));
-    assert.deepEqual(await res.json(), { error: 'signed_out' });
-    assert.equal(env.asked.length, 0);
+    assert.equal(res.status, 200, String(token));
+    assert.equal((await res.json()).free_left, 4, String(token));
   }
   const ok = await call(makeEnv(), '/ask', { body: { q: 'What are mitochondria?' } });
   assert.equal(ok.status, 200);
   const pre = await call(makeEnv(), '/ask', { method: 'OPTIONS' });
   assert.match(pre.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+});
+
+test('a visitor who is not signed in gets 5 free questions, then is asked to sign in', async () => {
+  const env = makeEnv();
+  const ask = (q, opts = {}) => call(env, '/ask', { body: { q }, signedIn: false, ...opts });
+  const left = [];
+  for (let i = 0; i < 5; i++) {
+    const res = await ask(`What are mitochondria? ${i}`);
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.ok(out.answer);
+    left.push(out.free_left);
+  }
+  assert.deepEqual(left, [4, 3, 2, 1, 0]);
+  assert.equal(env.asked.length, 5);
+  const sixth = await ask('What are chloroplasts?');
+  assert.equal(sixth.status, 401);
+  assert.deepEqual(await sixth.json(), { error: 'signed_out', free_left: 0 });
+  assert.equal(env.asked.length, 5, 'the sixth question uses no AI');
+  // a saved answer and small talk are refused too, once the free questions are used
+  assert.equal((await ask('What are mitochondria? 0')).status, 401);
+  assert.equal((await ask('hi')).status, 401);
+  // another visitor has their own 5
+  const other = await ask('What are mitochondria?', { headers: { 'cf-connecting-ip': '198.51.100.9' } });
+  assert.equal(other.status, 200);
+  assert.equal((await other.json()).free_left, 4);
+  // a signed-in teacher on the same network: no limit, and no free_left in the answer
+  for (let i = 0; i < 8; i++) {
+    const res = await call(env, '/ask', { body: { q: `What is osmosis? ${i}` } });
+    assert.equal(res.status, 200);
+    assert.equal('free_left' in (await res.json()), false);
+  }
+});
+
+test('free questions: counted per visitor for 30 days; small talk and bad questions are free', async () => {
+  const env = makeEnv();
+  const ask = (q, ip = '203.0.113.50') => call(env, '/ask', { body: { q }, signedIn: false, headers: { 'cf-connecting-ip': ip } });
+  const hi = await (await ask('hi')).json();
+  assert.equal(hi.free_left, 5, 'small talk uses no free question');
+  assert.equal((await ask('')).status, 400);
+  assert.equal((await (await ask('What are mitochondria?')).json()).free_left, 4);
+  // one IPv6 network block counts as one visitor
+  assert.equal((await (await ask('What are ribosomes?', '2001:db8:aa:bb::1')).json()).free_left, 4);
+  assert.equal((await (await ask('What is a cell wall?', '2001:db8:aa:bb::2')).json()).free_left, 3);
+  const saved = JSON.parse(env.AUTH.m.get('free:203.0.113.50'));
+  assert.equal(saved.n, 1);
+  assert.ok(saved.until > Date.now() + 29 * 864e5 && saved.until <= Date.now() + 30 * 864e5);
+  // a saved answer is never handed out with someone else's count
+  const again = await (await ask('What are mitochondria?', '198.51.100.20')).json();
+  assert.equal(again.free_left, 4);
+  for (const v of store.values()) assert.doesNotMatch(v, /free_left/, 'saved answers hold no count');
+  // after 30 days the count starts again
+  env.AUTH.m.set('free:203.0.113.50', JSON.stringify({ n: 5, until: Date.now() - 1 }));
+  assert.equal((await (await ask('What is a vacuole?')).json()).free_left, 4);
+});
+
+test('without the KV store there are no free questions, only signed-in answers', async () => {
+  const env = makeEnv({ AUTH: undefined });
+  const res = await call(env, '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false });
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { error: 'signed_out', free_left: 0 });
+  assert.equal((await call(env, '/ask', { body: { q: 'What are mitochondria?' } })).status, 200);
 });
 
 test('a school email gets a code by email; the right code signs in once', async () => {
@@ -624,8 +685,10 @@ test('signing in sets an HttpOnly, Secure cookie that Standards AI accepts', asy
   const jar = set.split(';')[0];
   const ask = await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: `other=1; ${jar}` } });
   assert.equal(ask.status, 200);
+  assert.equal('free_left' in (await ask.json()), false, 'the cookie counts as signed in');
   const forged = jar.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
-  assert.equal((await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: forged } })).status, 401);
+  const anon = await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: forged } });
+  assert.equal((await anon.json()).free_left, 5, 'a forged cookie is not signed in');
 });
 
 test('each visit renews the session for 30 days; signing out clears the cookie', async () => {
@@ -813,5 +876,6 @@ test('without its secret or code store, sign-in says it is not set up', async ()
     const res = await quiet(() => call(makeEnv(over), '/auth/start', { body: { email: 'ada@wra.net' } }));
     assert.equal(res.status, 503);
   }
-  assert.equal((await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } })).status, 401);
+  const ask = await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } });
+  assert.equal((await ask.json()).free_left, 5, 'no secret: nobody counts as signed in');
 });

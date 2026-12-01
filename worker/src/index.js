@@ -8,7 +8,8 @@
 // GET  /health  ->  what is loaded
 //
 // Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").
-// /ask also needs a signed-in teacher ("Authorization: Bearer <token>" from /auth).
+// /ask answers a signed-in teacher ("Authorization: Bearer <token>" from /auth) without limit, and
+// anyone else 5 free questions (see "Free questions"); their answers carry "free_left".
 //
 // It is a teaching assistant for science teachers: it answers first, in plain words, then gives
 // the facts, then says where the idea is in the NGSS. It works from two sources:
@@ -349,6 +350,36 @@ function visitor(request) {
   return groups.slice(0, 4).join(':').toLowerCase();
 }
 
+// ---- Free questions
+// Anyone may try Standards AI: a visitor who isn't signed in gets FREE_QUESTIONS answers, counted
+// per visitor (the same IP address or IPv6 block as the rate limits) in KV as "free:<visitor>",
+// for FREE_DAYS from their first question. After that, /ask answers 401 {error: 'signed_out',
+// free_left: 0} and the page asks them to sign in (teacher access comes with a kit).
+// KV is eventually consistent, so questions sent at the same moment from far-apart places can
+// each slip through; the per-minute limit above keeps that to a few. Without the store
+// (a test copy with no AUTH binding) there is nothing to count with, so nobody gets free questions.
+export const FREE_QUESTIONS = 5;
+const FREE_DAYS = 30;
+async function readFree(env, who) {
+  if (!env.AUTH) return null;
+  try {
+    const v = JSON.parse((await env.AUTH.get('free:' + who)) || 'null');
+    return v && v.until > Date.now() ? v : { n: 0, until: Date.now() + FREE_DAYS * 864e5 };
+  } catch { return { n: 0, until: Date.now() + FREE_DAYS * 864e5 }; }
+}
+async function freeLeft(env, who) {
+  const v = await readFree(env, who);
+  return v ? FREE_QUESTIONS - v.n : 0;
+}
+// Counts one question; returns how many are left after it, or -1 if there were none.
+async function useFree(env, who) {
+  const v = await readFree(env, who);
+  if (!v || v.n >= FREE_QUESTIONS) return -1;
+  v.n += 1;
+  await env.AUTH.put('free:' + who, JSON.stringify(v), { expiration: Math.floor(Math.max(v.until, Date.now() + 120e3) / 1000) });
+  return FREE_QUESTIONS - v.n;
+}
+
 // ---- Purchase requests (wrastem.com/purchase) ------------------------------------
 // The form's answers are emailed to the kit maker, who replies to the teacher directly.
 // The address they go to is a secret on this server (NOTIFY_TO), never in the code or on the
@@ -592,8 +623,11 @@ const app = {
       if (setCookie) res.headers.set('Set-Cookie', setCookie);
       return res;
     }
-    // Standards AI is for signed-in teachers
-    if (!(await sessionOf(request, env))) return json({ error: 'signed_out' }, 401);
+    // Standards AI: unlimited for signed-in teachers, a few free questions for anyone else
+    // (`free` is how many free questions this visitor has left; null for a signed-in teacher)
+    const teacher = await sessionOf(request, env);
+    let free = teacher ? null : await freeLeft(env, visitor(request));
+    if (free !== null && free <= 0) return json({ error: 'signed_out', free_left: 0 }, 401);
 
     // a few questions a minute per visitor, so nobody can use up the day's free allowance
     if (env.LIMITER) {
@@ -611,11 +645,22 @@ const app = {
       .filter((t) => t.q);
     if (q.length < 2) return json({ error: 'empty' }, 400);
 
-    // "hi", "thanks", "who are you": a friendly reply, no AI needed
+    // `reply` adds the free questions left to every answer to a visitor who isn't signed in
+    // (never to the saved copy of an answer, which other people may get).
+    const reply = (out) => json(free === null ? out : { ...out, free_left: free });
+
+    // "hi", "thanks", "who are you": a friendly reply, no AI needed (and no free question used)
     const hello = smallTalk(q);
     if (hello) {
       console.log(JSON.stringify({ q, status: 'small_talk' }));
-      return json({ answer: hello, sources: [], interpreted: null, focus: [], type: 'chat', status: 'ok' });
+      return reply({ answer: hello, sources: [], interpreted: null, focus: [], type: 'chat', status: 'ok' });
+    }
+
+    // Every other question from a visitor who isn't signed in uses up one free question, here,
+    // before any work is done.
+    if (free !== null) {
+      free = await useFree(env, visitor(request));
+      if (free < 0) return json({ error: 'signed_out', free_left: 0 }, 401);
     }
 
     // "How is MS-LS1-2 assessed?" / "clarification for HS-LS1-5": answer straight from the text
@@ -625,7 +670,7 @@ const app = {
       const part = wantsBoundary ? pe.ab : pe.cs, label = wantsBoundary ? 'assessment boundary' : 'clarification statement';
       const answer = part ? `Here's the ${label} for ${pe.c}, word for word: "${part}" [${pe.c}]` : `${pe.c} doesn't have a ${label} [${pe.c}].`;
       console.log(JSON.stringify({ q, sources: [pe.c], status: 'direct' }));
-      return json({ answer, sources: [pe.c], interpreted: null, focus: [], type: 'science', status: 'ok' });
+      return reply({ answer, sources: [pe.c], interpreted: null, focus: [], type: 'science', status: 'ok' });
     }
 
     const cache = caches.default;
@@ -633,7 +678,7 @@ const app = {
     const cached = history.length ? null : await cache.match(key);
     if (cached) {
       console.log(JSON.stringify({ q, status: 'cached' }));
-      return new Response(cached.body, { headers: { 'Content-Type': 'application/json' } });
+      return reply(await cached.json());
     }
 
     // Route: a typed code goes straight to its standard; anything else is interpreted first.
@@ -719,7 +764,7 @@ const app = {
       // most often the free daily allowance is used up; the page falls back to search results
       status = 'ai_unavailable';
       console.log(JSON.stringify({ q, type, interpreted, sources, status, error: String(err).slice(0, 200) }));
-      return json({ answer: null, sources, interpreted, focus, type, status });
+      return reply({ answer: null, sources, interpreted, focus, type, status });
     }
 
     const checked = checkAnswer(answer, texts);
@@ -727,9 +772,9 @@ const app = {
     if (!checked.text) { answer = null; status = 'unsupported'; } else answer = checked.text;
 
     console.log(JSON.stringify({ q, type, mode, interpreted, sources, notes: found.map((n) => n.t), status }));
-    const res = json({ answer, sources, interpreted, focus, type, mode, status });
-    if (status === 'ok' && !history.length) ctx.waitUntil(cache.put(key, new Response(res.clone().body, { headers: { 'Cache-Control': 'max-age=604800' } })));
-    return res;
+    const out = { answer, sources, interpreted, focus, type, mode, status };
+    if (status === 'ok' && !history.length) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=604800' } })));
+    return reply(out);
   },
 };
 

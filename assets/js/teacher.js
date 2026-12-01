@@ -11,6 +11,11 @@
      refuse the cookie.
    Each visit while online asks the server to renew both, so a teacher who keeps using the tools
    never signs in again. A page that wants to know when this changes sets window.wraOnTeacher.
+   Free tries: visitors who aren't signed in may try the tool a few times first. A page that
+   allows that says so on its <html>, as data-free="<storage key> <how many>"; once this browser
+   has used them all (the number saved under that key), this adds the class free-done, and the
+   page shows the sign-in prompt instead of the tool. On Standards AI the server keeps the real
+   count; this copy is only so the page can show it. 
    Plain older JavaScript, so it also runs on old iPads. */
 (function () {
   var KEY = 'wra-teacher', OUT = 'wra-signout', API = 'https://ai.wrastem.com/auth/';
@@ -28,6 +33,9 @@
     if (token) h.Authorization = 'Bearer ' + token;
     return fetch(API + path, { method: 'POST', credentials: 'include', headers: h, body: '{}' });
   }
+
+  var free = (d.getAttribute('data-free') || '').split(' ');
+  if (free[0] && Number(get(free[0])) >= Number(free[1])) d.className += ' free-done';
 
   var t = saved();
   var online = !!window.fetch && navigator.onLine !== false;
