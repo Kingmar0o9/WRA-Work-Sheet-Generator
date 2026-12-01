@@ -298,6 +298,7 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
     <p class="help">The PDFs are pictures of the pages, so screen readers can't read them; the worksheet shown on this page can be. <a href="../accessibility/">Accessibility</a></p>
   </details>
 </header>
+<main>
 <section class="gate" aria-labelledby="gate-h">
   <div>
     <h1 id="gate-h">Sign in to make worksheets.</h1>
@@ -308,6 +309,7 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
   <img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall.">
 </section>
 <div id="out"></div>
+</main>
 
 <!-- The PDF tools (html2canvas and jsPDF). Kept in this file so PDFs work offline, but stored as
      plain text: the page shows the worksheet first, and the tools start only when a PDF is needed
@@ -1021,6 +1023,8 @@ document.getElementById("load").onclick=()=>{
   if(v>=1000&&v<=9999){err.textContent="";inp.setAttribute("aria-invalid","false");render([v]);}
   else{err.textContent="Version numbers go from 1000 to 9999. Check the number at the bottom of the worksheet.";inp.setAttribute("aria-invalid","true");inp.focus();}
 };
+// Enter in the version box does the same as the Load button
+document.getElementById("ver").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();document.getElementById("load").click();}});
 // phones: shrink each 8.5 in sheet to fit the screen (the PDF and printing always use full size)
 function fit(){const w=document.documentElement.clientWidth;document.documentElement.style.setProperty("--fit",Math.min(1,(w-16)/816).toFixed(3));}
 fit();addEventListener("resize",fit);
