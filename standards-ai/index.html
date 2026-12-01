@@ -68,7 +68,7 @@ p{margin:0}
 .site-head{flex:none}
 .site-head .wrap{max-width:var(--max);padding:0 clamp(16px,4vw,56px)}
 .site-head .title{font-weight:800;letter-spacing:-.02em;opacity:.95;padding-left:14px;border-left:2px solid rgba(246,247,242,.35);line-height:1.2;white-space:nowrap}
-.pill{min-height:36px;padding:0 14px;border-radius:999px;border:2px solid var(--on-leaf);background:transparent;color:var(--on-leaf);font:700 .82rem var(--sans);cursor:pointer;transition:background-color .2s,color .2s,transform .15s var(--ease);text-decoration:none;display:inline-flex;align-items:center}
+.pill{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--on-leaf);background:transparent;color:var(--on-leaf);font:700 .82rem var(--sans);cursor:pointer;transition:background-color .2s,color .2s,transform .15s var(--ease);text-decoration:none;display:inline-flex;align-items:center}
 .pill:hover{background:var(--on-leaf);color:var(--ink)}
 .pill[aria-pressed="false"]{border-color:var(--sun);color:var(--sun)}
 .pill[aria-pressed="false"]:hover{background:var(--sun);color:var(--ink)}
@@ -84,10 +84,12 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .intro .for{margin-top:8px;font-weight:700;color:var(--leaf)}
 .intro .lede{margin-top:12px;color:var(--ink-2);max-width:56ch}
 .starters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
-.starters button{text-align:left;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 .95rem/1.35 var(--sans);cursor:pointer}
+.starters button{text-align:left;min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 .95rem/1.35 var(--sans);cursor:pointer;transition:border-color .2s,transform .15s var(--ease)}
 .starters button:hover{border-color:var(--ink)}
+.starters button:active{transform:scale(.98)}
 .intro .meta{margin-top:16px;font-size:.82rem;color:var(--ink-2)}
-@media (max-width:560px){.starters{grid-template-columns:1fr}}
+/* phones: the heading starts close under the header so the first question to try is on the first screen */
+@media (max-width:560px){.starters{grid-template-columns:1fr;gap:8px;margin-top:18px}main{padding-top:8px}.intro{padding-top:20px}.intro h1{font-size:clamp(2rem,9.4vw,2.4rem)}}
 
 .turn{margin:18px 0;scroll-margin-top:12px}
 .me{display:flex;justify-content:flex-end}
@@ -117,6 +119,7 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .find-btn .lbl{display:block;font-weight:800;font-size:.95rem;line-height:1.2}
 .find-btn .sub{display:block;font-size:.8rem;color:var(--ink-2);line-height:1.3;margin-top:2px}
 .find-btn .chev{flex:none;margin-left:auto;width:18px;height:18px;transition:transform .2s}
+.find-btn{transition:background-color .2s}
 .find-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .find:has(.find-btn:hover){border-color:var(--ink)}
 .spot{border-top:1px solid var(--line);padding:4px 16px 14px}
@@ -124,15 +127,15 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .spot-pe+.spot-pe{border-top:1px dashed var(--line)}
 .spot-head{font-size:.82rem;color:var(--ink-2)}
 .spot-head b{color:var(--ink);font-size:.95rem;margin-right:4px}
-.spot-where{margin-top:10px;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--leaf)}
-.spot blockquote{margin:4px 0 0;padding:8px 12px;border-left:4px solid var(--sun);background:var(--stock);border-radius:0 10px 10px 0;font-size:.95rem;line-height:1.5}
+.spot-where{margin-top:10px;font-size:.85rem;font-weight:700;letter-spacing:.01em;line-height:1.2;color:var(--leaf)}
+.spot blockquote{margin:6px 0 0;padding:10px 14px;background:var(--stock);border-radius:10px;font-size:.95rem;line-height:1.5}
 .spot mark{background:rgba(246,195,67,.55);color:inherit;padding:0 2px;border-radius:3px;font-weight:700}
 .spot .none{margin-top:8px;font-size:.85rem;color:var(--ink-2)}
 .spot details{margin-top:10px;font-size:.9rem}
 .spot summary{cursor:pointer;font-weight:700;color:var(--ink-2)}
 .spot .official{display:inline-block;margin-top:10px;font-size:.85rem;font-weight:700}
 .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
-.chips button{min-height:38px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 .86rem/1.25 var(--sans);cursor:pointer;text-align:left}
+.chips button{min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 .86rem/1.25 var(--sans);cursor:pointer;text-align:left}
 .chips button:hover{border-color:var(--ink);background:#fff}
 .pe{padding:12px 0}
 .pe h3{margin:0;font-size:1rem;font-weight:800}
@@ -144,12 +147,14 @@ main{flex:1 0 auto;padding:22px 0 12px}
 
 /* composer */
 .composer{position:sticky;bottom:0;flex:none;background:linear-gradient(rgba(246,247,242,0),var(--stock) 26%);padding:14px 0 calc(12px + env(safe-area-inset-bottom))}
-form{display:flex;gap:8px;align-items:flex-end;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px -18px rgba(19,38,28,.45)}
+form{display:flex;gap:8px;align-items:flex-end;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:6px 6px 6px 16px}
 form label{position:absolute;left:-9999px}
 #q{flex:1;min-height:44px;max-height:30vh;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:500 1rem/1.5 var(--sans);padding:10px 0}
-#q::placeholder{color:#6a7a70}
+#q::placeholder{color:#6a7a70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
-.send{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--leaf);color:var(--on-leaf);font:800 .95rem var(--sans);cursor:pointer}
+.send{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--leaf);color:var(--on-leaf);font:800 .95rem var(--sans);cursor:pointer;transition:background-color .2s,transform .15s var(--ease)}
+.send:hover{background:var(--leaf-deep)}
+.send:active{transform:scale(.96)}
 .send:disabled{opacity:.5;cursor:progress}
 .fine{margin-top:8px;font-size:.75rem;color:var(--ink-2);text-align:center}
 .fine a{font-weight:700}
