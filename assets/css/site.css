@@ -43,11 +43,11 @@ p{margin:0;text-wrap:pretty}
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:48px;padding:0 22px;border-radius:999px;font:700 1rem/1 var(--sans);letter-spacing:-.01em;text-decoration:none;border:2px solid currentColor;cursor:pointer;white-space:nowrap;
   transition:transform .3s var(--ease),background-color .2s,border-color .2s,color .2s}
-.btn:hover{transform:translateY(-2px)}
+/* Lifts and nudges only where there is a real pointer: on a touch screen "hover" sticks after a tap. */
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}}
 .btn:active{transform:translateY(0) scale(.98);transition-duration:.08s}
 .btn svg{width:18px;height:18px;flex:none;transition:transform .35s var(--ease)}
-.btn:hover svg{transform:translateX(3px)}
-.btn.down:hover svg{transform:translateY(3px)}
+@media (hover:hover){.btn:hover svg{transform:translateX(3px)}.btn.down:hover svg{transform:translateY(3px)}}
 .btn:disabled{opacity:.6;cursor:progress;transform:none}
 .btn-sun{background:var(--sun);border-color:var(--sun);color:var(--ink)}
 .btn-sun:hover{background:var(--sun-hi);border-color:var(--sun-hi)}
@@ -76,7 +76,7 @@ p{margin:0;text-wrap:pretty}
 .site-head .wrap{display:flex;align-items:center;gap:16px;height:var(--head)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;letter-spacing:-.03em;text-decoration:none;white-space:nowrap;flex:none}
 .brand svg{width:30px;height:30px;transition:transform .6s var(--ease)}
-.brand:hover svg{transform:rotate(60deg)}
+@media (hover:hover){.brand:hover svg{transform:rotate(60deg)}}
 .site-nav{display:flex;align-items:center;gap:2px;margin-left:auto}
 .site-nav a{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:999px;font-weight:600;font-size:.95rem;text-decoration:none;opacity:.88;white-space:nowrap;transition:opacity .2s,background-color .2s}
 .site-nav a:hover{opacity:1;background:rgba(255,255,255,.1)}
@@ -168,6 +168,8 @@ p{margin:0;text-wrap:pretty}
    Without the script, or with reduced motion, they simply show. */
 @media (prefers-reduced-motion:no-preference){
   .reveal-on [data-reveal]{opacity:0;transform:translateY(18px);transition:opacity .7s var(--ease),transform .9s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
+  /* a photograph settles in a touch smaller as well, like a print being laid down */
+  .reveal-on [data-reveal="photo"]{transform:translateY(18px) scale(.97)}
   .reveal-on [data-reveal].in{opacity:1;transform:none}
 }
 

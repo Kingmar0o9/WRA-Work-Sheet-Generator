@@ -27,7 +27,8 @@
     '.g-top{flex:none;display:flex;align-items:center;gap:12px;padding:12px clamp(12px,3vw,28px)}' +
     '.g-title{font-weight:800;letter-spacing:-.02em;font-size:1.05rem}' +
     '.g-count{font-weight:700;font-size:.9rem;opacity:.85;font-variant-numeric:tabular-nums}' +
-    '.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:2px solid var(--stock,#F6F7F2);background:transparent;color:var(--stock,#F6F7F2);font:700 .92rem/1 var(--sans,system-ui,sans-serif);cursor:pointer}' +
+    '.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:2px solid var(--stock,#F6F7F2);background:transparent;color:var(--stock,#F6F7F2);font:700 .92rem/1 var(--sans,system-ui,sans-serif);cursor:pointer;transition:background-color .2s,color .2s,transform .15s cubic-bezier(.16,1,.3,1)}' +
+    '.g-btn:active{transform:scale(.96)}' +
     '.g-btn:hover{background:var(--stock,#F6F7F2);color:var(--ink,#13261C)}' +
     '.g-btn:focus-visible,.g-thumb:focus-visible{outline:3px solid var(--sun,#F6C343);outline-offset:3px}' +
     '.g-btn svg{width:18px;height:18px}' +
@@ -39,14 +40,19 @@
     '.g-track picture{display:contents}.g-track source{display:none}' +
     '.g-track img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:16px;background:#dcdcdc}' +
     '.g-prev,.g-next{position:absolute;top:50%;transform:translateY(-50%);padding:0;width:52px;height:52px;background:var(--ink,#13261C)}' +
+    '.g-prev:active,.g-next:active{transform:translateY(-50%) scale(.96)}' +
     '.g-prev{left:clamp(8px,2vw,24px)}.g-next{right:clamp(8px,2vw,24px)}' +
     '.g-prev[disabled],.g-next[disabled]{opacity:.3;cursor:default;pointer-events:none}' +
     '.g-strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:12px clamp(12px,3vw,28px) calc(14px + env(safe-area-inset-bottom));scrollbar-width:thin;justify-content:safe center}' +
-    '.g-thumb{flex:none;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;opacity:.6;transition:opacity .2s}' +
+    '.g-thumb{flex:none;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;opacity:.6;transition:opacity .2s,border-color .2s,transform .15s cubic-bezier(.16,1,.3,1)}' +
+    '.g-thumb:active{transform:scale(.96)}' +
     '.g-thumb img{display:block;width:84px;height:63px;border-radius:8px;object-fit:cover}' +
     '.g-thumb:hover{opacity:1}' +
     '.g-thumb[aria-current="true"]{border-color:var(--sun,#F6C343);opacity:1}' +
     '@media (max-width:640px){.g-prev,.g-next{display:none}.g-track li{padding:0 10px}.g-thumb img{width:64px;height:48px}.g-title{display:none}}' +
+    // opening: the dark sheet fades in and the photo settles up to size, once. Closing is instant.
+    '@keyframes g-fade{from{opacity:0}}@keyframes g-zoom{from{opacity:0;transform:scale(.97)}}' +
+    '@media (prefers-reduced-motion:no-preference){.g-dlg.g-in{animation:g-fade .2s ease-out both}.g-dlg.g-in .g-stage{animation:g-zoom .36s cubic-bezier(.16,1,.3,1) both}}' +
     '@media (prefers-reduced-motion:reduce){.g-track{scroll-behavior:auto}}';
 
   var dlg, track, prevBtn, nextBtn, countEl, thumbs = [], current = 0, opener = null, pushed = false, built = false;
@@ -138,6 +144,7 @@
     if (!built) build();
     opener = trigger;
     document.documentElement.classList.add('g-lock');
+    dlg.classList.remove('g-in'); void dlg.offsetWidth; dlg.classList.add('g-in');
     dlg.showModal();
     try { history.pushState({ wraGallery: true }, ''); pushed = true; } catch (err) { pushed = false; }
     go(i, false);

@@ -59,11 +59,19 @@ main{flex:1 0 auto}
 @keyframes framein{from{opacity:0;scale:.97}to{opacity:1;scale:1}}
 @media (prefers-reduced-motion:no-preference){.hero figure{animation:framein 1.1s var(--ease) .12s both}}
 .kit-photo{position:relative;display:block;border-radius:22px;overflow:hidden;background:#dcdcdc;color:inherit;text-decoration:none}
-.kit-photo img{display:block;width:100%;height:auto;transition:transform .8s var(--ease)}
-.kit-photo:hover img{transform:scale(1.03)}
+.kit-photo{transition:transform .2s var(--ease)}
+.kit-photo:active{transform:scale(.99)}
+.kit-photo img{display:block;width:100%;height:auto;transition:transform .6s var(--ease)}
 .kit-photo-cue{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;background:var(--ink);color:var(--stock);font:700 .9rem/1 var(--sans);letter-spacing:-.01em;transition:background-color .2s,transform .3s var(--ease)}
 .kit-photo-cue svg{width:16px;height:16px}
-.kit-photo:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+/* on the laid-out photo the top right corner holds the yellow tray, so the button sits top left */
+.hero .kit-photo-cue{right:auto;left:14px}
+@media (max-width:600px){.hero .kit-photo-cue{left:10px}}
+@media (hover:hover){
+  .kit-photo:hover img{transform:scale(1.03)}
+  .kit-photo:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+}
+.kit-photo:active .kit-photo-cue{transform:scale(.96);transition-duration:.1s}
 .kit-photo:focus-visible{outline:3px solid var(--sun);outline-offset:4px;border-radius:22px}
 @media (max-width:600px){.kit-photo-cue{right:10px;top:10px;min-height:34px;padding:0 12px;font-size:.8rem;gap:6px}.kit-photo-cue svg{width:14px;height:14px}}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
@@ -152,7 +160,7 @@ input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--cora
       </div>
       <figure>
         <a class="kit-photo" href="../assets/img/photos/kit-laid-out.jpg?v=20261115c" data-gallery data-index="0">
-          <picture><source type="image/avif" srcset="../assets/img/photos/kit-laid-out-1000.avif?v=20261115c 1000w, ../assets/img/photos/kit-laid-out.avif?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 680px"><source type="image/webp" srcset="../assets/img/photos/kit-laid-out-1000.webp?v=20261115c 1000w, ../assets/img/photos/kit-laid-out.webp?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 680px"><img src="../assets/img/photos/kit-laid-out-1000.jpg?v=20261115c" srcset="../assets/img/photos/kit-laid-out-1000.jpg?v=20261115c 1000w, ../assets/img/photos/kit-laid-out.jpg?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 680px" width="1600" height="1200" alt="Every piece of the plant cell kit laid out: the green cell wall, the white cell membrane, the yellow cytoplasm tray, and the organelles beside them." fetchpriority="high" decoding="async"></picture>
+          <picture><source type="image/avif" srcset="../assets/img/photos/kit-laid-out-crop-800.avif?v=20261201c 800w, ../assets/img/photos/kit-laid-out-crop.avif?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px"><source type="image/webp" srcset="../assets/img/photos/kit-laid-out-crop-800.webp?v=20261201c 800w, ../assets/img/photos/kit-laid-out-crop.webp?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px"><img src="../assets/img/photos/kit-laid-out-crop-800.jpg?v=20261201c" srcset="../assets/img/photos/kit-laid-out-crop-800.jpg?v=20261201c 800w, ../assets/img/photos/kit-laid-out-crop.jpg?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px" width="1196" height="1040" alt="Every piece of the plant cell kit laid out: the green cell wall, the white cell membrane, the yellow cytoplasm tray, and the organelles beside them." fetchpriority="high" decoding="async"></picture>
           <span class="kit-photo-cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>See all 8 photos</span>
         </a>
       </figure>
