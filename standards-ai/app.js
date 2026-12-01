@@ -75,6 +75,29 @@ function render(text) {
     : `<${b.tag} style="--i:${i}">${b.items.map((it) => `<li>${inline(it)}</li>`).join('')}</${b.tag}>`)).join('');
 }
 
+// ---- free questions: a visitor who isn't signed in gets 5. The server counts them (and says how
+// many are left with each answer); this copy is only for showing the number and, once they are
+// used, the sign-in prompt (assets/js/teacher.js reads the same key before the page is drawn).
+const FREE = 5, FREE_KEY = 'wra-free-ai';
+const root_ = document.documentElement;
+const signedOut = () => root_.classList.contains('teacher-out');
+function freeUsed() { try { return Math.min(FREE, Number(localStorage.getItem(FREE_KEY)) || 0); } catch { return 0; } }
+function paintFree() {
+  const left = FREE - freeUsed();
+  $('#free-n').textContent = left > 0 ? `${left} free question${left === 1 ? '' : 's'}` : 'No free questions';
+}
+function setFreeLeft(left) {
+  try { localStorage.setItem(FREE_KEY, String(FREE - Math.max(0, Math.min(FREE, left)))); } catch { /* the server still counts */ }
+  paintFree();
+}
+// all used: the sign-in prompt (with "Request kits") instead of the chat
+function showGate() {
+  root_.classList.add('free-done');
+  window.scrollTo(0, 0);
+  $('#gate-h').focus();
+}
+paintFree();
+
 // ---- "Find it in the NGSS": the place in each standard where the topic appears, highlighted
 const KIND = { SEP: 'Science and engineering practice', DCI: 'Disciplinary core idea', CCC: 'Crosscutting concept' };
 const BAND = { K: 'Kindergarten', 1: '1st grade', 2: '2nd grade', 3: '3rd grade', 4: '4th grade', 5: '5th grade', 'K-2': 'Grades K–2', '3-5': 'Grades 3–5', MS: 'Middle school', HS: 'High school' };
@@ -177,6 +200,8 @@ async function ask(q) {
   q = q.trim();
   if (!q || busy) return;
   if (!index) { pending = q; return; }
+  // free questions used up on this browser: the sign-in prompt, not another question
+  if (signedOut() && freeUsed() >= FREE && aiWanted && aiOn !== false && !smallTalk(q)) { showGate(); return; }
   busy = true; send.disabled = true;
   const box = addTurn(q);
   const local = search(index, q, 5).map((h) => h.pe);
@@ -206,12 +231,19 @@ async function ask(q) {
     const out = await res.json().catch(() => ({}));
     const pes = (out.sources || []).map((c) => peByCode.get(c)).filter(Boolean);
     const focus = (out.focus && out.focus.length ? out.focus : localFocus);
+    // An answer that counts free questions means the server doesn't see a sign-in (it has ended,
+    // or was signed out elsewhere): forget the saved one, so the page shows the count.
+    if (typeof out.free_left === 'number' || res.status === 401) {
+      if (root_.classList.contains('teacher-in')) {
+        try { localStorage.removeItem('wra-teacher'); } catch { /* nothing kept */ }
+        root_.classList.replace('teacher-in', 'teacher-out');
+      }
+      setFreeLeft(typeof out.free_left === 'number' ? out.free_left : 0);
+    }
     if (res.status === 401) {
-      // the sign-in has ended (or was signed out elsewhere): forget it and show the sign-in prompt
-      try { localStorage.removeItem('wra-teacher'); } catch { /* nothing kept */ }
-      document.documentElement.classList.replace('teacher-in', 'teacher-out');
+      // no free questions left: the sign-in prompt instead of this question
       box.closest('.turn').remove();
-      window.scrollTo(0, 0);
+      showGate();
     } else if (res.status === 429) {
       fill(box, { text: 'That’s a lot of questions in one minute. Give it a moment, then ask again.' });
     } else if (out.answer) {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-free="wra-free-ai 5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
@@ -42,8 +42,9 @@
 </script>
 <!-- Where the AI server lives. If it can't be reached, the chat still shows the matching standards. -->
 <meta name="standards-ai-endpoint" content="https://ai.wrastem.com/ask">
-<!-- Standards AI is for signed-in teachers: this marks the page teacher-in, teacher-out or teacher-check before it is drawn. -->
-<script src="../assets/js/teacher.js?v=20261201a"></script>
+<!-- Standards AI is unlimited for signed-in teachers; other visitors get 5 free questions (data-free above).
+     This marks the page teacher-in, teacher-out or teacher-check, and free-done, before it is drawn. -->
+<script src="../assets/js/teacher.js?v=20261201p"></script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/css/site.css?v=20261201m">
 <style>
@@ -159,24 +160,30 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 .fine{margin-top:8px;font-size:.75rem;color:var(--ink-2);text-align:center}
 .fine a{font-weight:700}
 
-/* signed out: the sign-in prompt instead of the chat (assets/js/teacher.js sets the class) */
-.gate{display:none}
-.teacher-out .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
-.teacher-out #chat,.teacher-out .composer,.teacher-out .site-tools,.teacher-out .sign-out,
+/* Signed out: the chat, with the free questions left above the question box. Once they are
+   used (free-done), the sign-in prompt instead of the chat. assets/js/teacher.js sets the classes. */
+.gate,.free{display:none}
+.teacher-out.free-done .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
+.teacher-out .free{display:block;margin:0 0 8px;font-size:.85rem;color:var(--ink-2);text-align:center}
+.free a{font-weight:700;color:var(--ink)}
+.teacher-out .sign-out,
+.teacher-out.free-done #chat,.teacher-out.free-done .composer,.teacher-out.free-done .site-tools,
 .teacher-check #chat,.teacher-check .composer,.teacher-check .site-tools,.teacher-check .sign-out{display:none}
-.teacher-out .site-head.has-tools .menu,.teacher-check .site-head.has-tools .menu{margin-left:auto}
+.teacher-out.free-done .site-head.has-tools .menu,.teacher-check .site-head.has-tools .menu{margin-left:auto}
+.gate h1:focus{outline:none}
 .gate h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.035em;line-height:1;margin:0;max-width:12ch}
 .gate .lede{margin-top:14px;color:var(--ink-2);max-width:44ch}
-.gate .go{margin-top:24px}
+.gate .go{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
 .gate .meta{margin-top:16px;font-size:.88rem;color:var(--ink-2)}
 @media (max-width:800px){.site-tools .sign-out{display:none}}
-/* the Sign out pill needs room: the header title (the same words as the current link) gives way, and
-   below 1240px (not 1100px) the links fold into the Menu, which has its own Sign out link */
-.teacher-in .site-head .title{display:none}
+/* the chat's own buttons need room: the header title (the same words as the current link) gives way,
+   and below 1240px (not 1100px) the links fold into the Menu, which has its own Sign out link */
+.teacher-in .site-head .title,.teacher-out:not(.free-done) .site-head .title{display:none}
 @media (max-width:1240px){
-  .teacher-in .site-head.has-tools .site-nav,.teacher-in .site-head.has-tools .cta{display:none}
-  .teacher-in .site-head.has-tools .menu{display:block;margin-left:0}
-  .teacher-in .site-head.has-tools .site-tools{margin-left:auto}
+  .teacher-in .site-head.has-tools .site-nav,.teacher-in .site-head.has-tools .cta,
+  .teacher-out:not(.free-done) .site-head.has-tools .site-nav,.teacher-out:not(.free-done) .site-head.has-tools .cta{display:none}
+  .teacher-in .site-head.has-tools .menu,.teacher-out:not(.free-done) .site-head.has-tools .menu{display:block;margin-left:0}
+  .teacher-in .site-head.has-tools .site-tools,.teacher-out:not(.free-done) .site-head.has-tools .site-tools{margin-left:auto}
 }
 
 .foot{flex:none;border-top:1px solid var(--line);padding:16px 0 22px;font-size:.78rem;color:var(--ink-2)}
@@ -205,9 +212,9 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 
 <main>
   <section class="wrap gate" aria-labelledby="gate-h">
-    <h1 id="gate-h">Sign in to use Standards AI.</h1>
-    <p class="lede">Standards AI is for teachers with a confirmed kit. Sign in with the email you used to request it: no password, just a 6-digit code.</p>
-    <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <h1 id="gate-h" tabindex="-1">Sign in to keep asking.</h1>
+    <p class="lede">You’ve used your 5 free questions. Once your kit is confirmed, sign in to ask as many as you like. No password, just a 6-digit code sent to your email.</p>
+    <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-ghost" href="../purchase/">Request kits to get teacher access</a></p>
     <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser.</p>
   </section>
   <div class="wrap" id="chat" aria-live="polite">
@@ -228,6 +235,7 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 
 <div class="composer">
   <div class="wrap">
+    <p class="free" id="free"><span id="free-n">5 free questions</span> left · <a href="../sign-in/?next=standards-ai">Sign in</a> for unlimited</p>
     <form id="ask-form" autocomplete="off">
       <label for="q">Your question</label>
       <textarea id="q" rows="1" maxlength="300" placeholder="Ask anything, or say “I don’t get it”…" required></textarea>
@@ -246,6 +254,6 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script type="module" src="app.js?v=20261201b"></script>
+<script type="module" src="app.js?v=20261201c"></script>
 </body>
 </html>
