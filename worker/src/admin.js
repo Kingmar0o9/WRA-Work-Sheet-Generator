@@ -42,7 +42,7 @@ function wordOf(name) {
   const w = words.find((x) => !SKIP.has(x)) || words[0] || 'SCHOOL';
   return w.slice(0, 8);
 }
-const digits = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => 2 + (b % 8)).join('');
+const digits = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 2 + (b % 8)).join('');
 export const makeCode = (name) => `${wordOf(name)}-${digits()}`;
 // in use already, in the store or in the secret
 const taken = async (env, code) => schools(env).some((s) => s.code === code) || (await env.AUTH.get(SCHOOL_KEY + code)) !== null;

@@ -1062,7 +1062,7 @@ test('an admin makes, lists and removes school codes; the code works at once in 
   const made = await adminCall(env, '/admin/school-add', { name: ' Hudson\nMiddle School ', note: 'Paid, 4 sets' }, pass);
   assert.equal(made.status, 200);
   const s = (await made.json()).school;
-  assert.match(s.code, /^HUDSON-[2-9]{4}$/, 'a word from the name and 4 digits, no 0 or 1');
+  assert.match(s.code, /^HUDSON-[2-9]{6}$/, 'a word from the name and 6 digits, no 0 or 1');
   assert.deepEqual({ ...s, code: 'c', key: 'k', created: 'd' }, { code: 'c', key: 'k', name: 'Hudson Middle School', created: 'd', by: ADMIN, note: 'Paid, 4 sets', from: 'admin' });
   assert.equal(s.key, s.code.replace('-', ''));
   assert.deepEqual(await options(env), { school_codes: true });
@@ -1100,20 +1100,20 @@ test('an admin makes, lists and removes school codes; the code works at once in 
 });
 
 test('made-up school codes never repeat one in use, and fall back to a plain word', async () => {
-  const env = adminEnv({ SCHOOL_CODES: 'HUDSON-2222 = Hudson (secret)' });
+  const env = adminEnv({ SCHOOL_CODES: 'HUDSON-222222 = Hudson (secret)' });
   const pass = adminPass();
   const real = crypto.getRandomValues.bind(crypto);
-  // the random digits come out 2222 (taken in the secret) twice, then 3333 (taken in the store), then 4444
+  // the random digits come out 222222 (taken in the secret) twice, then 333333 (taken in the store), then 444444
   const queue = [0, 0, 1, 2];
-  env.AUTH.m.set('school:HUDSON3333', JSON.stringify({ name: 'Hudson (store)' }));
-  crypto.getRandomValues = (a) => { if (a instanceof Uint8Array && a.length === 4 && queue.length) { a.fill(queue.shift()); return a; } return real(a); };
+  env.AUTH.m.set('school:HUDSON333333', JSON.stringify({ name: 'Hudson (store)' }));
+  crypto.getRandomValues = (a) => { if (a instanceof Uint8Array && a.length === 6 && queue.length) { a.fill(queue.shift()); return a; } return real(a); };
   try {
     const r = await (await adminCall(env, '/admin/school-add', { name: 'Hudson Middle School' }, pass)).json();
-    assert.equal(r.school.code, 'HUDSON-4444');
+    assert.equal(r.school.code, 'HUDSON-444444');
   } finally { crypto.getRandomValues = real; }
   for (const [name, word] of [['The St. Mary\'s Academy', 'MARYS'], ['École Saint-Éloi', 'ECOLE'], ['北京学校', 'SCHOOL'], ['Washingtonville Junior High', 'WASHINGT']]) {
     const c = (await (await adminCall(env, '/admin/school-add', { name }, pass)).json()).school.code;
-    assert.match(c, new RegExp(`^${word}-[2-9]{4}$`), name);
+    assert.match(c, new RegExp(`^${word}-[2-9]{6}$`), name);
     assert.ok(c.replace(/-/g, '').length >= 6);
   }
 });

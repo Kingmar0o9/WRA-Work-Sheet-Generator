@@ -244,7 +244,7 @@ working at once.
    `TEACHER_EMAILS` and the admins). These are changed in `wrangler.jsonc` and the secrets, not on
    the page.
 5. **School codes** (further down): type the school's name and press **Make school code**. You get
-   a code like `HUDSON-4821` (a word from the name and 4 digits, no 0 or 1 so it reads out
+   a code like `HUDSON-482937` (a word from the name and 6 digits, no 0 or 1 so it reads out
    clearly), or type your own (6 letters or numbers or more, not one already in use). It works
    straight away. Each code is shown in full with a **Copy** button, so you can read it out or
    paste it into an email. **Remove** asks first; nobody can sign in with that code after that,
