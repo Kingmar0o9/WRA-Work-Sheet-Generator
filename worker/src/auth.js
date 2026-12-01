@@ -1,15 +1,18 @@
 // Teacher sign-in, with no passwords. The worksheet generator and Standards AI are for teachers
-// who requested a kit, so a teacher signs in once and stays signed in on that browser.
+// whose kit Mark has confirmed, so a teacher signs in once and stays signed in on that browser.
 //
 // POST /auth/start   {"email": "name@school.org"}      -> emails a 6-digit code (works 10 minutes)
 // POST /auth/verify  {"email": "...", "code": "123456"} -> {"token", "name", "exp"} + cookie
+//      with "admin": true (the admin page, start and verify) -> {"admin_token", "name", "exp"}, no cookie
 // POST /auth/school  {"code": "HUDSON-4821"}            -> {"token", "name", "exp"} + cookie  (a school code Mark gives out)
 // POST /auth/session {}                                  -> the same, renewed for 30 more days (or 401)
 // POST /auth/signout {}                                  -> clears the cookie
 //
 // Who may sign in (see README.md, "Teacher sign-in"):
-//   - a registered teacher: anyone who sent the Request kits form (index.js saves the address as
-//     "teacher:<email>" in KV), or whom Mark added by hand (README.md has the command);
+//   - a teacher on the list: "teacher:<email>" in KV. Mark adds a teacher there once their kit is
+//     confirmed, on the admin page (wrastem.com/admin/, admin.js). Sending the Request kits form
+//     does not add anyone;
+//   - an admin (the ADMIN_EMAILS secret), who can also open the admin page;
 //   - and, as overrides: an email at a domain in TEACHER_DOMAINS (wrangler.jsonc; wra.net to start)
 //     or a subdomain of one; an email in the TEACHER_EMAILS secret; anyone with a code from the
 //     SCHOOL_CODES secret ("HUDSON-4821 = Hudson Middle School; ...").
@@ -56,29 +59,25 @@ async function sign(env, text) {
 // compares two strings in the same time whatever they hold, so timing can't give a code away
 const same = (a, b) => a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
 
-const list = (v) => String(v || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
-async function allowed(env, email) {
+export const list = (v) => String(v || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+export const domains = (env) => list(env.TEACHER_DOMAINS ?? 'wra.net');
+export const isAdmin = (env, email) => list(env.ADMIN_EMAILS).includes(email);
+// Which override lets this email in without being on the list: 'admin', 'listed' (TEACHER_EMAILS),
+// 'domain' (TEACHER_DOMAINS), or '' for none.
+export function override(env, email) {
   const domain = email.slice(email.lastIndexOf('@') + 1);
-  return list(env.TEACHER_EMAILS).includes(email)
-    || list(env.TEACHER_DOMAINS ?? 'wra.net').some((d) => domain === d || domain.endsWith('.' + d))
-    || (await env.AUTH.get('teacher:' + email)) !== null;
+  if (isAdmin(env, email)) return 'admin';
+  if (list(env.TEACHER_EMAILS).includes(email)) return 'listed';
+  if (domains(env).some((d) => domain === d || domain.endsWith('.' + d))) return 'domain';
+  return '';
 }
-// Adds a kit request's address to the registered teachers. Never throws: the request still goes through.
-export async function register(env, email, { school, sets }) {
-  if (!env.AUTH) return false;
-  try {
-    const date = new Date().toISOString().slice(0, 10);
-    await env.AUTH.put('teacher:' + email.trim().toLowerCase(), JSON.stringify({ date, kit: KIT, school, sets }));
-    return true;
-  } catch (err) {
-    console.log(JSON.stringify({ register_error: String(err && (err.message || err)).slice(0, 300) }));
-    return false;
-  }
+async function allowed(env, email) {
+  return override(env, email) !== '' || (await env.AUTH.get('teacher:' + email)) !== null;
 }
 // "HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary". Capitals, spaces and
 // dashes don't matter when a teacher types a code.
 const plain = (code) => String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 64);
-const schools = (env) => String(env.SCHOOL_CODES || '').split(/[;\n]+/).map((line) => {
+export const schools = (env) => String(env.SCHOOL_CODES || '').split(/[;\n]+/).map((line) => {
   const [code, ...name] = line.split('=');
   return { code: plain(code), name: name.join('=').trim() };
 }).filter((s) => s.code.length >= 6 && s.name);
@@ -91,6 +90,28 @@ async function session(env, who, name) {
   const body = b64u(enc.encode(JSON.stringify({ who, name, exp })));
   const token = `${body}.${await sign(env, 'session:' + body)}`;
   return [{ token, name, exp }, 200, cookie(token, SESSION_DAYS)];
+}
+
+// An admin's pass for the admin page: a separate signed note ("admin:" instead of "session:"), so a
+// teacher's session can never be used as one, and the other way round. It is only ever sent as
+// "Authorization: Bearer" (no cookie), and it stops working when the email leaves ADMIN_EMAILS.
+const ADMIN_DAYS = 7;
+async function adminPass(env, who) {
+  const exp = Date.now() + ADMIN_DAYS * 864e5;
+  const body = b64u(enc.encode(JSON.stringify({ who, admin: true, exp })));
+  return [{ admin_token: `${body}.${await sign(env, 'admin:' + body)}`, name: who, exp }, 200];
+}
+// The admin a request comes from: null with no good pass, or { who, still } where `still` says
+// whether that email is still in ADMIN_EMAILS.
+export async function adminOf(request, env) {
+  if (!env.SESSION_SECRET) return null;
+  const m = /^Bearer ([\w-]+)\.([\w-]+)$/.exec(request.headers.get('Authorization') || '');
+  if (!m || !same(await sign(env, 'admin:' + m[1]), m[2])) return null;
+  try {
+    const s = JSON.parse(new TextDecoder().decode(unb64u(m[1])));
+    if (s.admin === true && typeof s.who === 'string' && s.exp > Date.now()) return { who: s.who, still: isAdmin(env, s.who) };
+  } catch { /* not a pass */ }
+  return null;
 }
 
 // The signed-in teacher a request comes from (its cookie, or its "Authorization: Bearer ..."), or null.
@@ -172,7 +193,9 @@ export async function signIn(path, body, request, env, visitor) {
     if (!(await under('start:' + visitor))) return [{ error: 'slow_down' }, 429];
     const missKey = 'miss:' + visitor, misses = Number(await env.AUTH.get(missKey)) || 0;
     if (misses >= MAX_MISSES) return [{ error: 'slow_down' }, 429];
-    if (!(await allowed(env, email))) {
+    // the admin page asks for admins only, and any other email gets the same "not registered"
+    const forAdmin = body.admin === true;
+    if (forAdmin ? !isAdmin(env, email) : !(await allowed(env, email))) {
       await env.AUTH.put(missKey, String(misses + 1), { expirationTtl: 86400 });
       return [{ error: 'not_registered' }, 403];
     }
@@ -217,6 +240,9 @@ export async function signIn(path, body, request, env, visitor) {
 
   if (path === '/auth/verify') {
     if (!(await under('verify:' + email))) return [{ error: 'slow_down' }, 429];
+    // checked before the code, so a teacher's code is never used up here
+    const forAdmin = body.admin === true;
+    if (forAdmin && !isAdmin(env, email)) return [{ error: 'not_admin' }, 403];
     const saved = await env.AUTH.get(key, { type: 'json' });
     if (saved && saved.tries >= MAX_TRIES) return [{ error: 'expired' }, 400];
     const code = String(body.code ?? '').replace(/\D/g, '');
@@ -224,8 +250,8 @@ export async function signIn(path, body, request, env, visitor) {
     const hit = codeKey && (await env.AUTH.get(codeKey, { type: 'json' }));
     if (hit && hit.exp >= Date.now()) {
       await Promise.all([env.AUTH.delete(codeKey), env.AUTH.delete(key)]);
-      console.log(JSON.stringify({ sign_in: 'email', domain: email.slice(email.indexOf('@') + 1) }));
-      return session(env, email, email);
+      console.log(JSON.stringify({ sign_in: forAdmin ? 'admin' : 'email', domain: email.slice(email.indexOf('@') + 1) }));
+      return forAdmin ? adminPass(env, email) : session(env, email, email);
     }
     if (!saved || saved.exp < Date.now()) return [{ error: 'expired' }, 400];
     const tries = saved.tries + 1;

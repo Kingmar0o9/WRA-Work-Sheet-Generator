@@ -5,6 +5,7 @@
 //        "type": "science", "status": "ok"}
 // POST /purchase {"sets": 2, "school": "...", "email": "...", "agree": true}  ->  {"ok": true}
 // POST /auth/start, /auth/verify, /auth/school  ->  teacher sign-in (auth.js)
+// POST /admin/list, /admin/add, /admin/remove    ->  Mark's admin page: who may sign in (admin.js)
 // GET  /health  ->  what is loaded
 //
 // Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").
@@ -29,7 +30,8 @@
 import data from '../../standards-ai/ngss.json';
 import sci from '../../standards-ai/science.json';
 import { sendThankYou, inboxes } from './thank-you.js';
-import { signIn, sessionOf, register, EMAIL } from './auth.js';
+import { signIn, sessionOf, EMAIL } from './auth.js';
+import { adminRequest } from './admin.js';
 import { createIndex, search, sourceText, codesIn, interpret, bandsIn, bandOf, tokens, smallTalk, createNotes, findNotes, noteText } from '../../standards-ai/search.js';
 
 const index = createIndex(data);
@@ -502,10 +504,9 @@ async function purchase(request, env) {
 
   const request_ = { sets, name, school, email, message };
   const from = sender(request), check = await checkSender(email, school, from);
-  // the address may now sign in to the teacher tools (auth.js). Signing in still needs the code sent
-  // to that inbox, so typing someone else's address here lets nobody in. Not for a request that looks
-  // fake (Mark can add it by hand). Saved before the thank-you, which says the teacher can sign in.
-  const registered = check.verdict !== 'check' && await register(env, email, { school, sets });
+  // A request does not let anyone sign in to the teacher tools: Mark adds the teacher on the admin
+  // page once the kit is confirmed. The email to him links there with the address filled in.
+  const addLink = `https://wrastem.com/admin/?add=${encodeURIComponent(email.toLowerCase())}&school=${encodeURIComponent(school)}`;
   // the teacher's thank-you email (thank-you.js); none for a request that looks fake, so nobody
   // can use the form to send email to someone else's address
   const thankYou = check.verdict === 'check' ? 'skipped_check' : await sendThankYou(env, email, { name, sets, school });
@@ -518,11 +519,12 @@ async function purchase(request, env) {
   const who = [['Verdict', VERDICTS[check.verdict]], ['Why', check.why], ['IP address', from.ip || 'unknown'], ['Location', where], ['Network', network]];
   if (from.map) who.push(['Map', from.map]);
   who.push(['Thank-you email', THANK_YOU[thankYou]]);
-  who.push(['Teacher sign-in', registered ? 'this email can now sign in to the teacher tools' : 'not added (add it by hand if the request is real; see worker/README.md)']);
+  who.push(['Teacher sign-in', `not on the sign-in list yet. Once the kit is confirmed, add them here: ${addLink}`]);
   const note = 'The location is a city-level guess from the IP address, not a street address, and it can be off by a town or more. An email address is only proven when its owner answers your reply. The sender ticked "I agree to the Privacy Policy" (wrastem.com/privacy) before sending.';
   const list = (r) => r.map(([k, v]) => `${k}: ${v}`).join('\n');
   const table = (r) => `<table cellpadding="6" style="border-collapse:collapse">${
-    r.map(([k, v]) => `<tr><th align="left" valign="top">${k}</th><td style="white-space:pre-wrap">${k === 'Map' ? `<a href="${esc(v)}">Open the map</a>` : esc(v)}</td></tr>`).join('')
+    r.map(([k, v]) => `<tr><th align="left" valign="top">${k}</th><td style="white-space:pre-wrap">${k === 'Map' ? `<a href="${esc(v)}">Open the map</a>`
+      : k === 'Teacher sign-in' ? `Not on the sign-in list yet. Once the kit is confirmed, <a href="${esc(addLink)}">add them on the admin page</a>.` : esc(v)}</td></tr>`).join('')
   }</table>`;
   const text = `A teacher requested the plant cell kit on wrastem.com.\n\n${list(rows)}\n\nReply to this email to answer them. They were told you'll get back to them as soon as possible.\n\nWho sent this\n\n${list(who)}\n\n${note}`;
   const html = `<p>A teacher requested the plant cell kit on wrastem.com.</p>${table(rows)}<p>Reply to this email to answer them. They were told you'll get back to them as soon as possible.</p><h3>Who sent this</h3>${table(who)}<p>${esc(note)}</p>`;
@@ -556,10 +558,9 @@ async function purchase(request, env) {
     if (failed) status = failed === to.length ? 'email_failed' : `emailed_${to.length - failed}_of_${to.length}`;
   }
   const { tor, map, ...seen } = from;
-  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou, registered }));
-  // the page says "check your inbox" only when the thank-you really went out, and "you can sign in"
-  // only when the address was added
-  return json({ ok: true, ...(thankYou === 'sent' ? { confirmation: true } : {}), ...(registered ? { registered: true } : {}) });
+  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou }));
+  // the page says "check your inbox" only when the thank-you really went out
+  return json({ ok: true, ...(thankYou === 'sent' ? { confirmation: true } : {}) });
 }
 
 // Questions are cached for a week, so a repeated question costs no AI time.
@@ -579,11 +580,17 @@ const app = {
       return json({ ok: true, standards: data.count, retrieved: data.retrieved, model: env.MODEL });
     }
     const path = request.method === 'POST' ? url.pathname : '';
-    if (path !== '/ask' && path !== '/purchase' && !path.startsWith('/auth/')) return json({ error: 'not_found' }, 404);
+    if (path !== '/ask' && path !== '/purchase' && !path.startsWith('/auth/') && !path.startsWith('/admin/')) return json({ error: 'not_found' }, 404);
     // only the site's own pages, and only JSON (a page on another site can't send that unasked)
     if (!origin) return json({ error: 'forbidden' }, 403);
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json({ error: 'json_only' }, 415);
     if (path === '/purchase') return purchase(request, env);
+    if (path.startsWith('/admin/')) {
+      const read = await readJson(request, AUTH_MAX_BYTES);
+      if (read.tooBig) return json({ error: 'too_large' }, 413);
+      const [reply, status] = await adminRequest(path, read.body || {}, request, env, visitor(request));
+      return json(reply, status);
+    }
     if (path !== '/ask') {
       const read = await readJson(request, AUTH_MAX_BYTES);
       if (read.tooBig) return json({ error: 'too_large' }, 413);

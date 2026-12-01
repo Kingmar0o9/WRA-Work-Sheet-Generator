@@ -41,12 +41,23 @@ globalThis.fetch = async (input, init = {}) => {
 };
 // Workers KV (the sign-in code store), kept in memory
 function kv() {
-  const m = new Map();
+  const m = new Map(), meta = new Map();
   return {
-    m,
+    m, meta,
     async get(k, o) { const v = m.get(k); return v === undefined ? null : o && o.type === 'json' ? JSON.parse(v) : v; },
-    async put(k, v, o) { assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more'); m.set(k, v); },
-    async delete(k) { m.delete(k); },
+    async put(k, v, o) {
+      assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more');
+      if (o && o.metadata) assert.ok(JSON.stringify(o.metadata).length <= 1024, 'KV metadata is 1024 bytes at most');
+      m.set(k, v); if (o && o.metadata) meta.set(k, o.metadata); else meta.delete(k);
+    },
+    async delete(k) { m.delete(k); meta.delete(k); },
+    // keys in order, `limit` at a time; the cursor is where the next page starts
+    async list({ prefix = '', limit = 1000, cursor } = {}) {
+      const names = [...m.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const from = cursor ? Number(cursor) : 0, page = names.slice(from, from + limit);
+      const done = from + limit >= names.length;
+      return { keys: page.map((name) => ({ name, ...(meta.has(name) ? { metadata: meta.get(name) } : {}) })), list_complete: done, ...(done ? {} : { cursor: String(from + limit) }) };
+    },
   };
 }
 // a session token made the way the server makes one, so tests can make expired or forged ones
@@ -231,7 +242,7 @@ test('a good kit request is emailed once, with nothing dangerous in it', async (
   const env = makeEnv();
   const res = await call(env, '/purchase', { body: { ...goodRequest, name: 'Ada "<b>" Lovelace <evil@x.io>,', message: '<script>alert(1)</script>\r\nBcc: evil@x.io' } });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, registered: true });
+  assert.deepEqual(await res.json(), { ok: true });
   assert.equal(env.sent.length, 1);
   const m = env.sent[0];
   assert.equal(m.to, 'owner@example.org');
@@ -248,7 +259,7 @@ test('a second inbox (NOTIFY_ALSO, or a list in NOTIFY_TO) gets its own copy of 
   for (const setup of setups) {
     const env = makeEnv(setup), list = JSON.stringify(setup);
     const res = await call(env, '/purchase', { body: goodRequest });
-    assert.deepEqual(await res.json(), { ok: true, registered: true }, list);
+    assert.deepEqual(await res.json(), { ok: true }, list);
     assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org', 'helper@example.org'], list);
     for (const m of env.sent) {
       assert.equal(m.replyTo.email, 'ada@school.org');
@@ -265,7 +276,7 @@ test('when one of two inboxes cannot be emailed, the other still gets the reques
   console.log = (l) => lines.push(l);
   let res;
   try { res = await call(env, '/purchase', { body: goodRequest }); } finally { console.log = realLog; }
-  assert.deepEqual(await res.json(), { ok: true, registered: true });
+  assert.deepEqual(await res.json(), { ok: true });
   assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org']);
   const logs = lines.map((l) => JSON.parse(l));
   assert.match(logs.find((l) => l.purchase_email_error).purchase_email_error, /inbox 2 of 2.*E_RECIPIENT_NOT_ALLOWED/);
@@ -453,7 +464,7 @@ async function thankYouCall(over = {}, envOver = {}, status = 200) {
 
 test('with a Resend key, the teacher gets one thank-you email and the page is told', async () => {
   const { env, reply, mails } = await thankYouCall();
-  assert.deepEqual(reply, { ok: true, confirmation: true, registered: true });
+  assert.deepEqual(reply, { ok: true, confirmation: true });
   assert.equal(mails.length, 1);
   const m = mails[0];
   assert.equal(m.auth, 'Bearer test-key');
@@ -480,7 +491,7 @@ test('with two inboxes, the teacher\'s reply to the thank-you email reaches both
 
 test('without a Resend key nothing is sent to the teacher and the reply is unchanged', async () => {
   const { env, reply, mails } = await thankYouCall({}, { RESEND_API_KEY: undefined });
-  assert.deepEqual(reply, { ok: true, registered: true });
+  assert.deepEqual(reply, { ok: true });
   assert.equal(mails.length, 0);
   assert.equal(env.sent.length, 1);
   assert.match(env.sent[0].text, /Thank-you email: not sent: the server has no Resend key yet/);
@@ -511,7 +522,7 @@ test('no name means a plain "Hi,"; one set is "1 set"', async () => {
 test('when Resend fails or is out of emails, the request still goes through', async () => {
   for (const status of [429, 500, 'throw']) {
     const { env, reply, lines } = await thankYouCall({}, {}, status);
-    assert.deepEqual(reply, { ok: true, registered: true }, String(status));
+    assert.deepEqual(reply, { ok: true }, String(status));
     assert.equal(env.sent.length, 1, String(status));
     assert.match(env.sent[0].text, /Thank-you email: failed \(see the Logs\)/, String(status));
     assert.ok(lines.some((l) => /thank_you_error/.test(l)), String(status));
@@ -579,27 +590,29 @@ test('only registered teachers, allowed domains and listed addresses can ask for
   assert.equal(resend.sent.length, 5);
 });
 
-test('a kit request registers its email (lowercased), so that teacher can then sign in', async () => {
+test('a kit request does not let anyone sign in: the email to Mark links to the admin page instead', async () => {
   resend.sent = [];
-  const env = makeEnv({ RESEND_API_KEY: 'k' });
-  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'not registered yet');
-  const res = await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: ' Ada@School.org ' } }));
-  assert.equal((await res.json()).registered, true);
-  const saved = JSON.parse(env.AUTH.m.get('teacher:ada@school.org'));
-  assert.equal(saved.kit, 'Plant Cell Kit');
-  assert.equal(saved.school, 'Hudson Middle School');
-  assert.equal(saved.sets, 2);
-  assert.match(saved.date, /^\d{4}-\d\d-\d\d$/);
-  assert.match(env.sent[0].text, /Teacher sign-in: this email can now sign in/);
-  assert.equal((await startSignIn(env, 'ADA@school.org')).status, 200);
+  const env = makeEnv({ RESEND_API_KEY: 'k', TEACHER_DOMAINS: '' });
+  const res = await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: ' Ada@School.org ', school: 'St. Mary & Joseph' } }));
+  assert.deepEqual(await res.json(), { ok: true, confirmation: true }, 'no "registered" any more');
+  assert.deepEqual([...env.AUTH.m.keys()].filter((k) => k.startsWith('teacher:')), [], 'nobody added to the list');
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'so the requester cannot sign in yet');
+  const link = 'https://wrastem.com/admin/?add=ada%40school.org&school=St.%20Mary%20%26%20Joseph';
+  assert.ok(env.sent[0].text.includes(`Teacher sign-in: not on the sign-in list yet. Once the kit is confirmed, add them here: ${link}`));
+  assert.ok(env.sent[0].html.includes(`<a href="${link.replace(/&/g, '&amp;')}">add them on the admin page</a>`));
+  assert.doesNotMatch(env.sent[0].text, /can now sign in/);
 });
 
-test('a request marked "check this one", or caught by the hidden field, registers nobody', async () => {
-  const env = makeEnv();
-  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'someone@mailinator.com' } }));
-  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'bot@school.org', website: 'spam' } }));
-  assert.deepEqual([...env.AUTH.m.keys()].filter((k) => k.startsWith('teacher:')), []);
-  assert.match(env.sent[0].text, /Teacher sign-in: not added/);
+test('every kit request still sends the teacher the thank-you email right away', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'k' });
+  const res = await quiet(() => call(env, '/purchase', { body: goodRequest }));
+  assert.equal((await res.json()).confirmation, true);
+  assert.equal(resend.sent.length, 1);
+  assert.deepEqual(resend.sent[0].to, ['ada@school.org']);
+  assert.equal(resend.sent[0].subject, 'Thank you for requesting a kit from WRA STEM Kits');
+  assert.match(resend.sent[0].text, /once your kit is confirmed/i, 'it says when sign-in opens');
+  assert.doesNotMatch(resend.sent[0].text + resend.sent[0].html, /while you wait/, 'and no longer promises the tools right away');
 });
 
 test('one visitor gets 10 "not registered" answers a day, then "slow down" for every email', async () => {
@@ -814,4 +827,149 @@ test('without its secret or code store, sign-in says it is not set up', async ()
     assert.equal(res.status, 503);
   }
   assert.equal((await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } })).status, 401);
+});
+
+// ---- The admin page (admin.js): Mark's list of who may sign in
+const ADMIN = 'mark@example.org';
+const adminEnv = (over = {}) => makeEnv({ RESEND_API_KEY: 'test-key', ADMIN_EMAILS: `${ADMIN}, helper@wra.net`, TEACHER_DOMAINS: 'wra.net', ...over });
+// an admin's pass, made the way the server makes one
+function mintAdmin(payload, secret = 'test-secret') {
+  const body = b64u(JSON.stringify(payload));
+  return `${body}.${createHmac('sha256', secret).update('admin:' + body).digest('base64url')}`;
+}
+const adminCall = (env, path, body = {}, token, opts = {}) =>
+  quiet(() => call(env, path, { body, headers: token ? { Authorization: `Bearer ${token}` } : {}, ...opts }));
+async function adminSignIn(env, email = ADMIN) {
+  resend.sent = [];
+  const start = await quiet(() => call(env, '/auth/start', { body: { email, admin: true } }));
+  assert.equal(start.status, 200);
+  const res = await quiet(() => call(env, '/auth/verify', { body: { email, code: lastCode(), admin: true } }));
+  return res;
+}
+
+test('an admin signs in with an emailed code and gets an admin pass, not a cookie', async () => {
+  const env = adminEnv();
+  const res = await adminSignIn(env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Set-Cookie'), null, 'the admin pass is never a cookie');
+  const s = await res.json();
+  assert.match(s.admin_token, /^[\w-]+\.[\w-]+$/);
+  assert.equal(s.token, undefined, 'no teacher session from the admin page');
+  assert.ok(s.exp > Date.now() + 6 * 864e5 && s.exp < Date.now() + 8 * 864e5, 'about a week');
+  assert.equal((await adminCall(env, '/admin/list', {}, s.admin_token)).status, 200);
+  // an admin who is not on the teacher list may also sign in to the tools
+  resend.sent = [];
+  assert.equal((await startSignIn(env, ADMIN)).status, 200);
+});
+
+test('the admin sign-in turns away anyone else, without using up a teacher\'s code', async () => {
+  const env = adminEnv();
+  env.AUTH.m.set('teacher:ada@school.org', '{}');
+  const start = await quiet(() => call(env, '/auth/start', { body: { email: 'ada@school.org', admin: true } }));
+  assert.equal(start.status, 403);
+  assert.deepEqual(await start.json(), { error: 'not_registered' }, 'looks like any unknown email');
+  resend.sent = [];
+  await startSignIn(env, 'ada@school.org');
+  const code = lastCode();
+  const asAdmin = await quiet(() => call(env, '/auth/verify', { body: { email: 'ada@school.org', code, admin: true } }));
+  assert.equal(asAdmin.status, 403);
+  assert.deepEqual(await asAdmin.json(), { error: 'not_admin' });
+  assert.equal((await verify(env, 'ada@school.org', code)).status, 200, 'the code still works on the sign-in page');
+});
+
+test('admin endpoints refuse teacher sessions and forged, expired or old passes', async () => {
+  const env = adminEnv();
+  const teacher = mint({ who: 'ada@school.org', name: 'ada@school.org', exp: Date.now() + 864e5 });
+  const adminSession = mint({ who: ADMIN, name: ADMIN, exp: Date.now() + 864e5 }); // a teacher session for an admin's email
+  const good = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  const bad = [
+    [null, 401], ['nonsense', 401], [teacher, 401], [adminSession, 401],
+    [good.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), 401],
+    [mintAdmin({ who: ADMIN, admin: true, exp: Date.now() - 1 }), 401],
+    [mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 }, 'another-secret'), 401],
+    [mintAdmin({ who: ADMIN, exp: Date.now() + 864e5 }), 401],
+    [mintAdmin({ who: 'ada@school.org', admin: true, exp: Date.now() + 864e5 }), 403],
+  ];
+  for (const path of ['/admin/list', '/admin/add', '/admin/remove']) {
+    for (const [token, status] of bad) {
+      const r = await adminCall(env, path, { email: 'eve@evil.com' }, token);
+      assert.equal(r.status, status, `${path} ${token}`);
+    }
+    // a teacher's cookie is no admin pass either
+    const jar = await adminCall(env, path, { email: 'eve@evil.com' }, null, { headers: { Cookie: `__Host-wra_teacher=${teacher}` } });
+    assert.equal(jar.status, 401, path);
+  }
+  assert.equal(env.AUTH.m.has('teacher:eve@evil.com'), false, 'nothing was added');
+  // removed from ADMIN_EMAILS: the pass stops working at once
+  assert.equal((await adminCall(env, '/admin/list', {}, good)).status, 200);
+  env.ADMIN_EMAILS = 'helper@wra.net';
+  assert.deepEqual(await (await adminCall(env, '/admin/list', {}, good)).json(), { error: 'not_admin' });
+  // and an admin pass is no teacher session
+  assert.equal((await call(env, '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Authorization: `Bearer ${good}` } })).status, 401);
+  assert.equal((await adminCall(env, '/auth/session', {}, good)).status, 401);
+});
+
+test('admin endpoints keep the site-only, JSON-only rules and their own rate limit', async () => {
+  const keys = [];
+  const env = adminEnv({ ADMIN_LIMITER: { async limit({ key }) { keys.push(key); return { success: keys.length < 2 }; } } });
+  const pass = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { type: 'text/plain' })).status, 415);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { headers: { Authorization: `Bearer ${pass}`, 'cf-connecting-ip': '203.0.113.5' } })).status, 200);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { headers: { Authorization: `Bearer ${pass}`, 'cf-connecting-ip': '203.0.113.5' } })).status, 429);
+  assert.deepEqual(keys, ['admin:203.0.113.5', 'admin:203.0.113.5']);
+  assert.equal((await call(env, '/admin/list', { method: 'GET', headers: { Authorization: `Bearer ${pass}` } })).status, 404);
+});
+
+test('an admin adds, lists and removes teachers; a removed teacher is signed out on the next visit', async () => {
+  const env = adminEnv({ TEACHER_EMAILS: 'friend@gmail.com', SCHOOL_CODES: 'HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary' });
+  const pass = (await (await adminSignIn(env)).json()).admin_token;
+  // one teacher from before the admin page (a kit request saved them, no metadata)
+  env.AUTH.m.set('teacher:old@school.org', JSON.stringify({ date: '2026-11-30', kit: 'Plant Cell Kit', school: 'Old School', sets: 3 }));
+
+  resend.sent = [];
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'not on the list yet');
+  const added = await adminCall(env, '/admin/add', { email: '  Ada@School.org ', school: ' Hudson\nMiddle ', note: 'Paid, 2 sets' }, pass);
+  assert.equal(added.status, 200);
+  const t = (await added.json()).teacher;
+  assert.deepEqual({ ...t, date: 'd' }, { email: 'ada@school.org', school: 'Hudson Middle', date: 'd', note: 'Paid, 2 sets', sets: null, how: 'added', by: ADMIN });
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 200, 'now the teacher can sign in');
+  const s = await (await verify(env, 'ada@school.org', lastCode())).json();
+
+  const listed = await (await adminCall(env, '/admin/list', {}, pass)).json();
+  assert.deepEqual(listed.teachers.map((x) => [x.email, x.how]), [['ada@school.org', 'added'], ['old@school.org', 'kit_request']]);
+  assert.equal(listed.teachers[1].school, 'Old School');
+  assert.equal(listed.cursor, null);
+  assert.deepEqual(listed.overrides.domains, ['wra.net']);
+  assert.deepEqual(listed.overrides.emails, ['friend@gmail.com']);
+  assert.deepEqual(listed.overrides.schools, ['Hudson Middle School', 'Maple Elementary']);
+  assert.doesNotMatch(JSON.stringify(listed), /HUDSON-?4821|MAPLE-?1193/i, 'school codes themselves are never sent');
+
+  for (const [email, status] of [['', 400], ['not-an-email', 400], ['a@b.c, d@e.fg', 400]]) {
+    assert.equal((await adminCall(env, '/admin/add', { email }, pass)).status, status, email);
+  }
+
+  const removed = await adminCall(env, '/admin/remove', { email: 'ADA@school.org' }, pass);
+  assert.deepEqual(await removed.json(), { ok: true, still: null });
+  assert.equal(env.AUTH.m.has('teacher:ada@school.org'), false);
+  const renew = await quiet(() => call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${s.token}` } }));
+  assert.equal(renew.status, 401, 'signed out on the next visit');
+  // removing someone an override still lets in says so
+  await adminCall(env, '/admin/add', { email: 'b@staff.wra.net' }, pass);
+  assert.deepEqual(await (await adminCall(env, '/admin/remove', { email: 'b@staff.wra.net' }, pass)).json(), { ok: true, still: 'domain' });
+  assert.deepEqual(await (await adminCall(env, '/admin/remove', { email: 'friend@gmail.com' }, pass)).json(), { ok: true, still: 'listed' });
+});
+
+test('a long list comes in pages', async () => {
+  const env = adminEnv();
+  const pass = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  for (let i = 0; i < 1003; i++) env.AUTH.m.set(`teacher:t${String(i).padStart(4, '0')}@school.org`, '{}');
+  env.AUTH.m.set('code:x@y.org', '{}'); // other keys in the store are not teachers
+  const first = await (await adminCall(env, '/admin/list', {}, pass)).json();
+  assert.equal(first.teachers.length, 1000);
+  assert.ok(first.cursor && first.overrides);
+  const second = await (await adminCall(env, '/admin/list', { cursor: first.cursor }, pass)).json();
+  assert.deepEqual(second.teachers.map((t) => t.email), ['t1000@school.org', 't1001@school.org', 't1002@school.org']);
+  assert.equal(second.cursor, null);
+  assert.equal(second.overrides, undefined);
 });
