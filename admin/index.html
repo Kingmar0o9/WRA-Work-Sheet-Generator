@@ -75,14 +75,31 @@ input[aria-invalid="true"]{border-color:var(--coral)}
 .also dl div{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:2px solid var(--rule);font-size:.95rem}
 .also dt{font-weight:800}
 .also dd{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
+/* school codes: each code big enough to read out over the phone */
+.codes{margin-top:clamp(48px,7vw,96px);padding-top:clamp(28px,4vw,48px);border-top:2px solid var(--ink)}
+.codes .rows li{grid-template-columns:minmax(0,1fr) auto auto;align-items:start}
+.rows .code{font-weight:800;font-size:clamp(1.4rem,2.4vw,1.8rem);line-height:1.15;letter-spacing:.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.codes .rows .meta,.codes .rows .note{grid-column:1}
+.codes .rows .copy{grid-column:2;grid-row:1 / span 3;position:relative;display:flex;flex-direction:column;align-items:center}
+.codes .rows .rm{grid-column:3;grid-row:1 / span 3}
+.codes .rows .cp{min-height:40px;padding:0 16px;font-size:.92rem}
+.tip{min-height:1.2em;margin-top:4px;font-size:.8rem;font-weight:700;color:var(--leaf);white-space:nowrap}
+.tip.bad{color:var(--coral)}
+.ro{grid-column:1;font-size:.88rem;color:var(--ink-2)}
+#sc-code{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+#sc-code::placeholder{text-transform:none;letter-spacing:0;font-weight:500}
 @media (max-width:960px){.grid{grid-template-columns:1fr}}
 @media (max-width:520px){
   .actions .btn{width:100%}
   .also dl div{grid-template-columns:1fr;gap:2px}
   .rows li{grid-template-columns:1fr}
   .rows .rm{grid-column:1;grid-row:auto;justify-self:start;margin-top:6px}
+  .codes .rows li{grid-template-columns:1fr auto}
+  .codes .rows .copy{grid-column:2;grid-row:1 / span 3}
+  .codes .rows .meta,.codes .rows .note{grid-column:1}
+  .codes .rows .rm,.ro{grid-column:1 / -1;grid-row:auto}
 }
-@media (pointer:coarse){.rows .rm{min-height:44px}}
+@media (pointer:coarse){.rows .rm,.codes .rows .cp{min-height:44px}}
 </style>
 </head>
 <body>
@@ -180,6 +197,46 @@ input[aria-invalid="true"]{border-color:var(--coral)}
         </div>
       </section>
     </div>
+    <!-- signed in: school codes, made here and read out or emailed to a school -->
+    <div class="codes" id="codes" hidden>
+      <div class="grid">
+        <form class="panel" id="sc-add" novalidate>
+          <h2>New school code</h2>
+          <p class="sub">Anyone at the school can sign in with it, no email needed. It works straight away.</p>
+          <div class="field">
+            <label for="sc-name">School name</label>
+            <p class="hint" id="sc-name-hint">Teachers see this name once signed in</p>
+            <input id="sc-name" name="sc-name" type="text" autocomplete="off" maxlength="120" required aria-describedby="sc-name-hint sc-name-err">
+            <p class="err" id="sc-name-err" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="sc-code">Code (optional)</label>
+            <p class="hint" id="sc-code-hint">Leave empty to get one like HUDSON-4821. Your own needs 6 letters or numbers or more.</p>
+            <input id="sc-code" name="sc-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" aria-describedby="sc-code-hint sc-code-err">
+            <p class="err" id="sc-code-err" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="sc-note">Note</label>
+            <p class="hint" id="sc-note-hint">Only you see this, like “for Ms. Lee’s 7th grade”</p>
+            <textarea id="sc-note" name="sc-note" maxlength="300" aria-describedby="sc-note-hint"></textarea>
+          </div>
+          <div class="actions"><button class="btn btn-ink" type="submit">Make school code</button></div>
+          <p class="ok" id="sc-ok" role="status"></p>
+          <p class="err" id="sc-err" role="alert"></p>
+        </form>
+
+        <section class="list" aria-labelledby="sc-h">
+          <div class="list-head">
+            <h2 id="sc-h" tabindex="-1">School codes</h2>
+            <p class="count" id="sc-count" aria-live="polite"></p>
+          </div>
+          <p class="ok" id="sc-list-ok" role="status"></p>
+          <p class="err" id="sc-list-err" role="alert"></p>
+          <ul class="rows" id="sc-rows"></ul>
+          <p class="empty" id="sc-empty" hidden>No school codes yet. The sign-in page only offers “Use a school code” once there is one.</p>
+        </section>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -197,12 +254,12 @@ input[aria-invalid="true"]{border-color:var(--coral)}
       </div>
     </div>
     <div class="foot-fine">
-      <p>This page is for Mark and the people he makes admins. It lists the teachers who may sign in to the Worksheet Generator and Standards AI. <a href="../privacy/">Privacy Policy</a></p>
+      <p>This page is for Mark and the people he makes admins. It lists the teachers and school codes that may sign in to the Worksheet Generator and Standards AI. <a href="../privacy/">Privacy Policy</a></p>
     </div>
   </div>
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script src="../assets/js/admin.js?v=20261201o"></script>
+<script src="../assets/js/admin.js?v=20261201p"></script>
 </body>
 </html>

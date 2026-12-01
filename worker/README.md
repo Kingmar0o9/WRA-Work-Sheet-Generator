@@ -192,7 +192,9 @@ page (below) once the kit is confirmed. There are no passwords:
   One sign-in sends one email: if the same address asks again within 20 seconds (a double tap,
   or a reply lost on a slow network), the server answers "ok" and sends nothing more, since the
   code on its way still works. The page waits 30 seconds before it offers "send a new code".
-- **School code:** or they type a code you gave their school, like `HUDSON-4821`.
+- **School code:** or they type a code you gave their school, like `HUDSON-4821`. You make
+  these on the admin page (below). The sign-in page only offers "Have a school code?" once at
+  least one code exists.
 
 They then stay signed in on that browser: every visit renews the sign-in for another 30 days, so
 a teacher who keeps using the tools never signs in again. **Sign out** is in each tool's header.
@@ -205,7 +207,8 @@ Who may sign in:
 | Admins (they can also sign in to the tools) | the `ADMIN_EMAILS` secret (below) |
 | Overrides: any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
 | Overrides: single addresses | the `TEACHER_EMAILS` secret (several: commas) |
-| Overrides: everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
+| **Everyone with a school code** | the admin page, "School codes" (below). Each is `school:<CODE>` in the `AUTH` KV store (the code without dashes, in capitals; with the school's name, the date, your note and who made it). Capitals, spaces and dashes don't matter when typed |
+| School codes, the older way (still works) | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. A code needs 6 letters or numbers or more. The admin page lists these too, but they can only be changed in the secret |
 
 An email that is none of these hears "We couldn't find that email" and gets no code. So nobody can
 use that answer to find out who requested a kit, one visitor (IP address) gets it at most 10 times
@@ -238,13 +241,26 @@ working at once.
 3. The list shows everyone on it, newest first, with a search box (email, school or note). **Remove**
    asks first, then takes them off; they are signed out the next time a tool checks in.
 4. Under the list, "Also allowed without being on the list" shows the overrides (domains,
-   `TEACHER_EMAILS`, the names of the schools with a school code, and the admins). These are
-   changed in `wrangler.jsonc` and the secrets, not on the page. School codes themselves are never
-   shown.
+   `TEACHER_EMAILS` and the admins). These are changed in `wrangler.jsonc` and the secrets, not on
+   the page.
+5. **School codes** (further down): type the school's name and press **Make school code**. You get
+   a code like `HUDSON-4821` (a word from the name and 4 digits, no 0 or 1 so it reads out
+   clearly), or type your own (6 letters or numbers or more, not one already in use). It works
+   straight away. Each code is shown in full with a **Copy** button, so you can read it out or
+   paste it into an email. **Remove** asks first; nobody can sign in with that code after that,
+   and teachers who used it are signed out the next time a tool checks in. Codes from the
+   `SCHOOL_CODES` secret are listed as well, marked as set in the secret.
+
+   The sign-in page asks the server whether any school code exists (`/auth/options`, which
+   answers only true or false) and shows "Have a school code?" only if one does. That answer is
+   cached for about a minute, so a first or last code shows up or disappears there within a
+   minute. Anyone who learns a code can sign in with it, so treat codes like a shared password:
+   give each school its own, and remove one that has spread.
 
 The admin page signs in with its own pass, separate from a teacher's: a teacher's sign-in can never
 open it, and the pass is only kept in that browser's storage (no cookie). Changes are written to
-the Logs (`"admin":"add"` / `"remove"`, with who did it).
+the Logs (`"admin":"add"` / `"remove"` / `"school_add"` / `"school_remove"`, with who did it and
+the school's name; the school codes themselves are kept out of the Logs).
 
 ### Add or remove a teacher by hand
 
@@ -270,6 +286,9 @@ can't hear that until it is back online. To sign everyone out at once, set a new
 Where things are kept:
 
 - **Teachers on the list:** `teacher:<email>` in the `AUTH` KV store, until you remove them.
+- **School codes:** `school:<CODE>` in the same store, until you remove them, and
+  `flag:school-codes` while at least one exists (for the sign-in page; opening the admin page puts
+  it right if it is ever wrong).
 - **Codes:** in the same store, as a scrambled hash, for 10 minutes at most.
 - **When a code was last sent:** `sent:<email>`, the time only, for one minute (so a repeat
   within 20 seconds sends no second email).
@@ -323,7 +342,8 @@ Visitors who aren't signed in can try both tools before they sign in:
 
 3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Set `npx wrangler secret put ADMIN_EMAILS` (your
    admin addresses, comma separated) so you can use the admin page. Optional:
-   `npx wrangler secret put TEACHER_EMAILS` and `npx wrangler secret put SCHOOL_CODES`.
+   `npx wrangler secret put TEACHER_EMAILS`. School codes are made on the admin page; the
+   `SCHOOL_CODES` secret is no longer needed (codes already in it keep working).
 4. Deploy the server **before** the website: `npx wrangler deploy`. The first deploy creates the
    `AUTH` KV store by itself (if Wrangler asks, say yes; or make it with
    `npx wrangler kv namespace create AUTH` and put the `id` it prints next to `"binding": "AUTH"`).

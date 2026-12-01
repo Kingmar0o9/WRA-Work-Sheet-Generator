@@ -116,7 +116,8 @@ input[aria-invalid="true"]{border-color:var(--coral)}
           <button class="btn btn-ink" type="submit">Email me a code <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="alt">
-          <p>Have a school code? <button class="link" type="button" id="to-school">Use a school code</button></p>
+          <!-- shown only when the server says at least one school code exists (sign-in.js) -->
+          <p id="school-alt" hidden>Have a school code? <button class="link" type="button" id="to-school">Use a school code</button></p>
           <p>No kit yet? <a class="link" href="../purchase/">Request kits</a>. Once Mark confirms your kit, sign in with the same email.</p>
           <p class="help">Need help? Reply to any email from WRA STEM Kits, or write to Mark in the message box on the <a class="link" href="../purchase/#message">Request kits form</a>.</p>
         </div>
@@ -195,6 +196,6 @@ input[aria-invalid="true"]{border-color:var(--coral)}
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script src="../assets/js/sign-in.js?v=20261201o"></script>
+<script src="../assets/js/sign-in.js?v=20261201p"></script>
 </body>
 </html>

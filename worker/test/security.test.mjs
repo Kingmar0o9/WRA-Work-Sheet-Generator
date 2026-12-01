@@ -964,16 +964,17 @@ test('admin endpoints refuse teacher sessions and forged, expired or old passes'
     [mintAdmin({ who: ADMIN, exp: Date.now() + 864e5 }), 401],
     [mintAdmin({ who: 'ada@school.org', admin: true, exp: Date.now() + 864e5 }), 403],
   ];
-  for (const path of ['/admin/list', '/admin/add', '/admin/remove']) {
+  for (const path of ['/admin/list', '/admin/add', '/admin/remove', '/admin/schools', '/admin/school-add', '/admin/school-remove']) {
     for (const [token, status] of bad) {
-      const r = await adminCall(env, path, { email: 'eve@evil.com' }, token);
+      const r = await adminCall(env, path, { email: 'eve@evil.com', name: 'Evil School', code: 'EVIL-CODE-1' }, token);
       assert.equal(r.status, status, `${path} ${token}`);
     }
     // a teacher's cookie is no admin pass either
-    const jar = await adminCall(env, path, { email: 'eve@evil.com' }, null, { headers: { Cookie: `__Host-wra_teacher=${teacher}` } });
+    const jar = await adminCall(env, path, { email: 'eve@evil.com', name: 'Evil School', code: 'EVIL-CODE-1' }, null, { headers: { Cookie: `__Host-wra_teacher=${teacher}` } });
     assert.equal(jar.status, 401, path);
   }
   assert.equal(env.AUTH.m.has('teacher:eve@evil.com'), false, 'nothing was added');
+  assert.equal([...env.AUTH.m.keys()].some((k) => k.startsWith('school:') || k.startsWith('flag:')), false, 'no school code was made');
   // removed from ADMIN_EMAILS: the pass stops working at once
   assert.equal((await adminCall(env, '/admin/list', {}, good)).status, 200);
   env.ADMIN_EMAILS = 'helper@wra.net';
@@ -1047,4 +1048,132 @@ test('a long list comes in pages', async () => {
   assert.deepEqual(second.teachers.map((t) => t.email), ['t1000@school.org', 't1001@school.org', 't1002@school.org']);
   assert.equal(second.cursor, null);
   assert.equal(second.overrides, undefined);
+});
+
+// ---- School codes made on the admin page ("school:<CODE>" in KV), and the older SCHOOL_CODES secret
+const adminPass = () => mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+const options = async (env) => (await call(env, '/auth/options', { body: {} })).json();
+const schoolSignIn = (env, code) => quiet(() => call(env, '/auth/school', { body: { code } }));
+
+test('an admin makes, lists and removes school codes; the code works at once in any capitals', async () => {
+  const env = adminEnv();
+  const pass = adminPass();
+  assert.deepEqual(await options(env), { school_codes: false }, 'no codes yet');
+  const made = await adminCall(env, '/admin/school-add', { name: ' Hudson\nMiddle School ', note: 'Paid, 4 sets' }, pass);
+  assert.equal(made.status, 200);
+  const s = (await made.json()).school;
+  assert.match(s.code, /^HUDSON-[2-9]{4}$/, 'a word from the name and 4 digits, no 0 or 1');
+  assert.deepEqual({ ...s, code: 'c', key: 'k', created: 'd' }, { code: 'c', key: 'k', name: 'Hudson Middle School', created: 'd', by: ADMIN, note: 'Paid, 4 sets', from: 'admin' });
+  assert.equal(s.key, s.code.replace('-', ''));
+  assert.deepEqual(await options(env), { school_codes: true });
+
+  // typed any way: capitals, spaces, dashes
+  for (const typed of [s.code, s.code.toLowerCase(), ' ' + s.code.replace('-', ' ') + ' ', s.code.split('').join('-')]) {
+    const r = await schoolSignIn(env, typed);
+    assert.equal(r.status, 200, typed);
+    assert.equal((await r.json()).name, 'Hudson Middle School');
+  }
+  assert.equal((await schoolSignIn(env, s.code.slice(0, -1) + (s.code.endsWith('9') ? '8' : '9'))).status, 400, 'one digit off');
+
+  // a code of Mark's own; a taken or too-short one is refused
+  const own = await adminCall(env, '/admin/school-add', { name: 'Maple Elementary', code: ' maple  elem--2026 ' }, pass);
+  assert.equal((await own.json()).school.code, 'MAPLE-ELEM-2026');
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: 'mapleelem2026' }, pass)).status, 409);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: s.code }, pass)).status, 409);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: 'ab-12' }, pass)).status, 400);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: '  ' }, pass)).status, 400, 'a name is needed');
+
+  const listed = await (await adminCall(env, '/admin/schools', {}, pass)).json();
+  assert.deepEqual(listed.schools.map((x) => [x.code, x.name, x.from]).sort(), [[s.code, 'Hudson Middle School', 'admin'], ['MAPLE-ELEM-2026', 'Maple Elementary', 'admin']]);
+
+  // removed: no new sign-ins, and sessions from it end on their next visit
+  const session = await (await schoolSignIn(env, s.code)).json();
+  const renew = () => call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${session.token}` } });
+  assert.equal((await renew()).status, 200);
+  assert.deepEqual(await (await adminCall(env, '/admin/school-remove', { code: s.code.toLowerCase() }, pass)).json(), { ok: true });
+  assert.equal((await renew()).status, 401, 'signed out on the next visit');
+  assert.equal((await schoolSignIn(env, s.code)).status, 400);
+  assert.deepEqual(await options(env), { school_codes: true }, 'one code is still left');
+  await adminCall(env, '/admin/school-remove', { code: 'MAPLE-ELEM-2026' }, pass);
+  assert.deepEqual(await options(env), { school_codes: false }, 'the last one gone');
+  assert.deepEqual((await (await adminCall(env, '/admin/schools', {}, pass)).json()).schools, []);
+});
+
+test('made-up school codes never repeat one in use, and fall back to a plain word', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'HUDSON-2222 = Hudson (secret)' });
+  const pass = adminPass();
+  const real = crypto.getRandomValues.bind(crypto);
+  // the random digits come out 2222 (taken in the secret) twice, then 3333 (taken in the store), then 4444
+  const queue = [0, 0, 1, 2];
+  env.AUTH.m.set('school:HUDSON3333', JSON.stringify({ name: 'Hudson (store)' }));
+  crypto.getRandomValues = (a) => { if (a instanceof Uint8Array && a.length === 4 && queue.length) { a.fill(queue.shift()); return a; } return real(a); };
+  try {
+    const r = await (await adminCall(env, '/admin/school-add', { name: 'Hudson Middle School' }, pass)).json();
+    assert.equal(r.school.code, 'HUDSON-4444');
+  } finally { crypto.getRandomValues = real; }
+  for (const [name, word] of [['The St. Mary\'s Academy', 'MARYS'], ['École Saint-Éloi', 'ECOLE'], ['北京学校', 'SCHOOL'], ['Washingtonville Junior High', 'WASHINGT']]) {
+    const c = (await (await adminCall(env, '/admin/school-add', { name }, pass)).json()).school.code;
+    assert.match(c, new RegExp(`^${word}-[2-9]{4}$`), name);
+    assert.ok(c.replace(/-/g, '').length >= 6);
+  }
+});
+
+test('codes in the SCHOOL_CODES secret still work, and are listed as read-only', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'MAPLE-1193 = Maple Elementary' });
+  const pass = adminPass();
+  assert.deepEqual(await options(env), { school_codes: true }, 'the secret alone counts');
+  const r = await schoolSignIn(env, 'maple 1193');
+  assert.equal(r.status, 200);
+  const listed = (await (await adminCall(env, '/admin/schools', {}, pass)).json()).schools;
+  assert.deepEqual(listed.map((x) => [x.code, x.name, x.from]), [['MAPLE-1193', 'Maple Elementary', 'secret']]);
+  const rm = await adminCall(env, '/admin/school-remove', { code: 'MAPLE-1193' }, pass);
+  assert.equal(rm.status, 409);
+  assert.deepEqual(await rm.json(), { error: 'secret' });
+  assert.equal((await schoolSignIn(env, 'MAPLE1193')).status, 200, 'still works');
+  // a session from a secret code ends when the code leaves the secret
+  const token = (await r.json()).token;
+  env.SCHOOL_CODES = '';
+  assert.equal((await call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${token}` } })).status, 401);
+  assert.deepEqual(await options(env), { school_codes: false });
+});
+
+test('the public "any school codes?" answer is true or false and nothing else', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'MAPLE-1193 = Maple Elementary' });
+  await adminCall(env, '/admin/school-add', { name: 'Hudson Middle School', note: 'secret note' }, adminPass());
+  const res = await call(env, '/auth/options', { body: {} });
+  assert.equal(res.status, 200);
+  const raw = await res.text();
+  assert.equal(raw, '{"school_codes":true}');
+  assert.equal(res.headers.get('Set-Cookie'), null);
+  // only the site's own pages, JSON only, like the rest of /auth
+  assert.equal((await call(env, '/auth/options', { body: {}, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await call(env, '/auth/options', { body: {}, origin: null })).status, 403);
+  assert.equal((await call(env, '/auth/options', { method: 'GET' })).status, 404);
+  // works without the session secret too (it says nothing about anyone)
+  assert.deepEqual(await options(makeEnv({ SESSION_SECRET: undefined })), { school_codes: false });
+  assert.deepEqual(await options(makeEnv({ AUTH: undefined, SCHOOL_CODES: 'MAPLE-1193 = Maple' })), { school_codes: true });
+});
+
+test('the admin list puts the "any school codes" flag right if it drifted', async () => {
+  const env = adminEnv();
+  const pass = adminPass();
+  env.AUTH.m.set('flag:school-codes', '1'); // left behind, no codes
+  await adminCall(env, '/admin/schools', {}, pass);
+  assert.deepEqual(await options(env), { school_codes: false });
+  const s = { code: 'OAK-2345', name: 'Oak', created: '2026-12-01', by: ADMIN, note: '' };
+  env.AUTH.m.set('school:OAK2345', JSON.stringify(s)); env.AUTH.meta.set('school:OAK2345', s); // flag missing
+  await adminCall(env, '/admin/schools', {}, pass);
+  assert.deepEqual(await options(env), { school_codes: true });
+});
+
+test('school-code sign-in keeps its rate limit, and a teacher session cannot make codes', async () => {
+  const env = adminEnv({ AUTH_LIMITER: { async limit({ key }) { return { success: !key.startsWith('school:') }; } } });
+  await adminCall(env, '/admin/school-add', { name: 'Oak', code: 'OAK-2345' }, adminPass());
+  assert.equal((await schoolSignIn(env, 'OAK-2345')).status, 429);
+  const teacher = mint({ who: 'school:OAK2345', name: 'Oak', exp: Date.now() + 864e5 });
+  for (const path of ['/admin/schools', '/admin/school-add', '/admin/school-remove']) {
+    assert.equal((await adminCall(env, path, { name: 'X', code: 'OAK-2345' }, teacher)).status, 401, path);
+    assert.equal((await adminCall(env, path, { name: 'X', code: 'OAK-2345' })).status, 401, path);
+  }
+  assert.equal(env.AUTH.m.has('school:OAK2345'), true, 'not removed');
 });

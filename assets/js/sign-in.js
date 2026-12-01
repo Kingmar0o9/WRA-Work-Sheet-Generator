@@ -200,6 +200,12 @@
     show('step-email', 'email');
   });
 
+  // "Have a school code?" only when there is one to have. Hidden until the server says so, and
+  // left hidden if it can't be asked, so the option never flashes up and then vanishes.
+  post('options', {}).then(function (res) {
+    if (res.status === 200 && res.body.school_codes === true) $('school-alt').hidden = false;
+  }, function () {});
+
   // Arriving: ?out=1 signs out; a sign-in this browser still has (saved copy or cookie) goes straight on.
   var t = null;
   try { t = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* signed out */ }

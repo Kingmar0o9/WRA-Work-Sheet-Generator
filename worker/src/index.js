@@ -4,8 +4,9 @@
 //   ->  {"answer": "... [MS-LS1-2] ...", "sources": ["MS-LS1-2", ...], "focus": ["mitochondria"],
 //        "type": "science", "status": "ok"}
 // POST /purchase {"sets": 2, "school": "...", "email": "...", "agree": true}  ->  {"ok": true}
-// POST /auth/start, /auth/verify, /auth/school  ->  teacher sign-in (auth.js)
-// POST /admin/list, /admin/add, /admin/remove    ->  Mark's admin page: who may sign in (admin.js)
+// POST /auth/start, /auth/verify, /auth/school, /auth/session, /auth/options  ->  teacher sign-in (auth.js)
+// POST /admin/list, /admin/add, /admin/remove, /admin/schools, /admin/school-add, /admin/school-remove
+//      ->  Mark's admin page: who may sign in, and school codes (admin.js)
 // GET  /health  ->  what is loaded
 //
 // Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").

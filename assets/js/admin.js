@@ -1,4 +1,5 @@
-/* The admin page (admin/index.html): Mark's list of the teachers who may sign in.
+/* The admin page (admin/index.html): Mark's list of the teachers who may sign in, and the school
+   codes (one code lets anyone at a school sign in; the full code is shown here so Mark can read it out).
    An admin signs in with an emailed code, like a teacher, but gets an admin pass instead of a
    session (the server signs it differently, so a teacher's sign-in can never open this page). The
    pass is kept in this browser's storage ("wra-admin") for 7 days and sent as
@@ -9,7 +10,7 @@
 (function () {
   var API = document.querySelector('meta[name="admin-endpoint"]').content;
   var KEY = 'wra-admin';
-  var teachers = [], me = null, busy = false, email = '';
+  var teachers = [], schoolList = [], me = null, busy = false, email = '';
 
   function $(id) { return document.getElementById(id); }
   function param(name) {
@@ -95,7 +96,7 @@
 
   function signOut(msg) {
     me = null; put(null); teachers = [];
-    $('admin').hidden = true; $('who-line').hidden = true; $('signin').hidden = false;
+    $('admin').hidden = true; $('codes').hidden = true; schoolList = []; $('who-line').hidden = true; $('signin').hidden = false;
     notice(msg || '');
     step('step-email', 'email');
   }
@@ -145,7 +146,6 @@
     function row(k, v) { var d = el('div'); d.appendChild(el('dt', '', k)); d.appendChild(el('dd', '', v)); dl.appendChild(d); }
     row('Email domains', o.domains.length ? o.domains.join(', ') + ' (and their subdomains)' : 'none');
     row('Single emails', o.emails.length ? o.emails.join(', ') : 'none');
-    row('School codes', o.schools.length ? o.schools.join(', ') : 'none');
     row('Admins', o.admins.join(', '));
     $('also').hidden = false;
   }
@@ -199,14 +199,137 @@
     }, function () { busy = false; b.disabled = false; text('list-err', OFFLINE); });
   }
 
+  // ---- school codes
+  function renderCodes() {
+    var rows = $('sc-rows');
+    while (rows.firstChild) rows.removeChild(rows.firstChild);
+    schoolList.forEach(function (c) {
+      var li = el('li');
+      var code = el('span', 'code', c.code);
+      code.id = 'code-' + c.key;
+      li.appendChild(code);
+      var meta = [c.name];
+      if (c.created) meta.push('made ' + when(c.created));
+      if (c.by) meta.push('by ' + c.by);
+      li.appendChild(el('span', 'meta', meta.join(' · ')));
+      if (c.note) li.appendChild(el('span', 'note', c.note));
+      // Copy: the visible word plus the code in its name, so each button says which code it copies
+      var wrap = el('span', 'copy'), cp = el('button', 'btn btn-ghost cp', 'Copy'), tip = el('span', 'tip');
+      cp.type = 'button';
+      cp.setAttribute('aria-label', 'Copy ' + c.code);
+      tip.setAttribute('role', 'status');
+      cp.addEventListener('click', function () { copy(c.code, cp, tip); });
+      wrap.appendChild(cp); wrap.appendChild(tip);
+      li.appendChild(wrap);
+      if (c.from === 'secret') {
+        li.appendChild(el('span', 'ro', 'In the SCHOOL_CODES secret: change it there'));
+      } else {
+        var rm = el('button', 'btn btn-ghost rm', 'Remove');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', 'Remove ' + c.code);
+        rm.addEventListener('click', function () { removeCode(c, rm); });
+        li.appendChild(rm);
+      }
+      rows.appendChild(li);
+    });
+    text('sc-count', schoolList.length === 1 ? '1 code' : schoolList.length + ' codes');
+    $('sc-empty').hidden = schoolList.length > 0;
+  }
+  function sortCodes() {
+    schoolList.sort(function (a, b) { return a.created === b.created ? (a.name < b.name ? -1 : 1) : (a.created < b.created ? 1 : -1); });
+  }
+  function loadCodes() {
+    text('sc-list-err'); text('sc-count', 'Loading…');
+    return post('admin/schools', {}).then(function (res) {
+      if (ended(res)) return;
+      if (res.status !== 200) { text('sc-count'); return text('sc-list-err', trouble(res)); }
+      schoolList = res.body.schools || [];
+      sortCodes(); renderCodes();
+    }, function () { text('sc-count'); text('sc-list-err', OFFLINE); });
+  }
+
+  // Copying: the clipboard where the browser has it, else the older copy command (old iPads).
+  // The word under the button says what happened, and is read out (role="status").
+  var lastTip = '';
+  function legacyCopy(words) {
+    var f = document.createElement('textarea');
+    f.value = words; f.setAttribute('readonly', '');
+    f.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(f);
+    f.select();
+    try { f.setSelectionRange(0, words.length); } catch (e) { /* not needed everywhere */ }
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(f);
+    return ok;
+  }
+  function copy(words, b, tip) {
+    function report(ok) {
+      var msg = ok ? 'Copied' : 'Select the code to copy it';
+      if (msg === lastTip) msg += '\u00A0'; // VoiceOver skips a message the same as the last one
+      lastTip = msg;
+      clearTimeout(b.tipTimer);
+      tip.className = ok ? 'tip' : 'tip bad';
+      tip.textContent = msg;
+      b.tipTimer = setTimeout(function () { tip.textContent = ''; }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(words).then(function () { report(true); }, function () { report(legacyCopy(words)); });
+    } else {
+      report(legacyCopy(words));
+    }
+  }
+
+  $('sc-add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var form = this, name = $('sc-name').value.replace(/^\s+|\s+$/g, ''), own = $('sc-code').value.replace(/^\s+|\s+$/g, '');
+    text('sc-ok'); text('sc-err'); text('sc-name-err'); text('sc-code-err');
+    $('sc-name').removeAttribute('aria-invalid'); $('sc-code').removeAttribute('aria-invalid');
+    if (!name) return fail('sc-name', 'Type the school’s name.');
+    if (own && own.replace(/[^A-Za-z0-9]/g, '').length < 6) return fail('sc-code', 'A code needs 6 letters or numbers or more, or leave it empty.');
+    busy = true; button(form, 'Making… ');
+    post('admin/school-add', { name: name, note: $('sc-note').value, code: own }).then(function (res) {
+      busy = false; button(form);
+      if (ended(res)) return;
+      if (res.status === 409) return fail('sc-code', 'That code is already in use. Try another, or leave it empty.');
+      if (res.status === 400) {
+        var f = res.body.fields || [];
+        return f[0] === 'code' ? fail('sc-code', 'A code needs 6 letters or numbers or more, or leave it empty.') : fail('sc-name', 'Type the school’s name.');
+      }
+      if (res.status !== 200) return text('sc-err', trouble(res));
+      var c = res.body.school;
+      schoolList = schoolList.filter(function (x) { return x.key !== c.key; });
+      schoolList.push(c); sortCodes(); renderCodes();
+      form.reset();
+      text('sc-ok', c.code + ' is ready for ' + c.name + '. Teachers there can sign in with it now.');
+    }, function () { busy = false; button(form); text('sc-err', OFFLINE); });
+  });
+
+  function removeCode(c, b) {
+    if (busy) return;
+    if (!window.confirm('Remove ' + c.code + ' (' + c.name + ')? Nobody can sign in with it any more, and teachers who used it are signed out the next time they open a tool.')) return;
+    busy = true; b.disabled = true; text('sc-list-ok'); text('sc-list-err');
+    post('admin/school-remove', { code: c.code }).then(function (res) {
+      busy = false; b.disabled = false;
+      if (ended(res)) return;
+      if (res.status === 409) return text('sc-list-err', c.code + ' is in the SCHOOL_CODES secret, so it can only be removed there.');
+      if (res.status !== 200) return text('sc-list-err', trouble(res));
+      schoolList = schoolList.filter(function (x) { return x.key !== c.key; });
+      renderCodes();
+      text('sc-list-ok', c.code + ' is removed.');
+      $('sc-h').focus();
+    }, function () { busy = false; b.disabled = false; text('sc-list-err', OFFLINE); });
+  }
+
   // ---- arriving
   function start() {
-    $('signin').hidden = true; $('admin').hidden = false;
+    $('signin').hidden = true; $('admin').hidden = false; $('codes').hidden = false;
     text('who', me.name); $('who-line').hidden = false;
     $('add-email').value = param('add');
     $('add-school').value = param('school');
     if (param('add')) $('add-school').focus();
-    load();
+    load().then(function () { if (me) loadCodes(); });
   }
   me = get();
   if (me) start(); else if (param('add')) notice('Sign in to add ' + param('add') + '.');
