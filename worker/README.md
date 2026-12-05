@@ -180,14 +180,21 @@ address or a school network, are near `Who sent a kit request` in `src/index.js`
 
 ## Teacher sign-in (no passwords)
 
-The worksheet generator and Standards AI are for teachers who requested a kit, so they ask a
-teacher to sign in once. There are no passwords:
+The worksheet generator and Standards AI are for teachers whose kit you have confirmed. Anyone
+can try them first (see "Free tries" below); for unlimited use, they ask a teacher to sign in
+once. Sending the Request kits form does **not** let anyone in: you add the teacher on the admin
+page (below) once the kit is confirmed. There are no passwords:
 
 - **Email:** the teacher types the email they used on the Request kits form at
   `wrastem.com/sign-in/` and gets a 6-digit code by email (it works for 10 minutes, and 5 wrong
   tries end it). A code, not a link, because school email often opens on a phone while the tool is
   on a Chromebook, and school mail filters open links by themselves.
-- **School code:** or they type a code you gave their school, like `HUDSON-4821`.
+  One sign-in sends one email: if the same address asks again within 20 seconds (a double tap,
+  or a reply lost on a slow network), the server answers "ok" and sends nothing more, since the
+  code on its way still works. The page waits 30 seconds before it offers "send a new code".
+- **School code:** or they type a code you gave their school, like `HUDSON-4821`. You make
+  these on the admin page (below). The sign-in page only offers "Have a school code?" once at
+  least one code exists.
 
 They then stay signed in on that browser: every visit renews the sign-in for another 30 days, so
 a teacher who keeps using the tools never signs in again. **Sign out** is in each tool's header.
@@ -196,23 +203,72 @@ Who may sign in:
 
 | Who | Where it is set |
 |---|---|
-| **Registered teachers:** everyone who sent the Request kits form | added by the server itself, as `teacher:<email>` in the `AUTH` KV store (lowercased; with the date, the kit, the school and the number of sets). Requests marked "check this one" are not added; add them by hand if they're real |
-| Anyone you add or remove by hand | the commands below |
+| **Teachers on the list:** those you added once their kit was confirmed | the admin page, `wrastem.com/admin/` (below). Each is `teacher:<email>` in the `AUTH` KV store (lowercased; with the date, the kit, the school, your note and who added them). Entries saved by an older version of the server, when a request added its sender automatically, show as "kit request" |
+| Admins (they can also sign in to the tools) | the `ADMIN_EMAILS` secret (below) |
 | Overrides: any email at a school domain, or a subdomain of it | `TEACHER_DOMAINS` in `wrangler.jsonc` (starts as `wra.net`; separate several with commas) |
 | Overrides: single addresses | the `TEACHER_EMAILS` secret (several: commas) |
-| Overrides: everyone with a school code | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. Capitals, spaces and dashes don't matter when typed; a code needs 6 letters or numbers or more |
+| **Everyone with a school code** | the admin page, "School codes" (below). Each is `school:<CODE>` in the `AUTH` KV store (the code without dashes, in capitals; with the school's name, the date, your note and who made it). Capitals, spaces and dashes don't matter when typed |
+| School codes, the older way (still works) | the `SCHOOL_CODES` secret, like `HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary`. A code needs 6 letters or numbers or more. The admin page lists these too, but they can only be changed in the secret |
 
 An email that is none of these hears "We couldn't find that email" and gets no code. So nobody can
 use that answer to find out who requested a kit, one visitor (IP address) gets it at most 10 times
 a day; after that every address gets "wait and try again", registered or not. On top of that, a
 visitor can make 5 sign-in tries a minute, and each email address 5 a minute.
 
-### Add or remove a teacher by hand
+### The admin page: add or remove teachers
 
-Run these from the `worker` folder (`--remote` means the live store, not a test copy on your computer):
+`wrastem.com/admin/` is your list of who may sign in. It isn't linked from the site and search
+engines are told not to list it, but that isn't what protects it: only an admin can sign in to it.
+
+**Make yourself an admin (once).** From the `worker` folder:
 
 ```bash
-# add (the value is a note for you; any text works)
+npx wrangler secret put ADMIN_EMAILS
+```
+
+and paste the admin addresses, separated by commas (for example your own two). Deploy the server
+after setting it. To remove an admin, set the secret again without them: their admin pass stops
+working at once.
+
+**Using it** (it works on a phone):
+
+1. Open `wrastem.com/admin/` and type your admin email. You get a 6-digit code by email, the same
+   way teachers do. The page then stays signed in on that browser for 7 days.
+2. Every kit request email has a **Teacher sign-in** line with a link, like
+   `wrastem.com/admin/?add=ada%40school.org&school=Hudson%20Middle%20School`. Once the kit is
+   confirmed, open it: the email and school are filled in. Add a note if you like ("paid, 2
+   sets") and press **Add teacher**. They can sign in straight away.
+3. The list shows everyone on it, newest first, with a search box (email, school or note). **Remove**
+   asks first, then takes them off; they are signed out the next time a tool checks in.
+4. Under the list, "Also allowed without being on the list" shows the overrides (domains,
+   `TEACHER_EMAILS` and the admins). These are changed in `wrangler.jsonc` and the secrets, not on
+   the page.
+5. **School codes** (further down): type the school's name and press **Make school code**. You get
+   a code like `HUDSON-482937` (a word from the name and 6 digits, no 0 or 1 so it reads out
+   clearly), or type your own (6 letters or numbers or more, not one already in use). It works
+   straight away. Each code is shown in full with a **Copy** button, so you can read it out or
+   paste it into an email. **Remove** asks first; nobody can sign in with that code after that,
+   and teachers who used it are signed out the next time a tool checks in. Codes from the
+   `SCHOOL_CODES` secret are listed as well, marked as set in the secret.
+
+   The sign-in page asks the server whether any school code exists (`/auth/options`, which
+   answers only true or false) and shows "Have a school code?" only if one does. That answer is
+   cached for about a minute, so a first or last code shows up or disappears there within a
+   minute. Anyone who learns a code can sign in with it, so treat codes like a shared password:
+   give each school its own, and remove one that has spread.
+
+The admin page signs in with its own pass, separate from a teacher's: a teacher's sign-in can never
+open it, and the pass is only kept in that browser's storage (no cookie). Changes are written to
+the Logs (`"admin":"add"` / `"remove"` / `"school_add"` / `"school_remove"`, with who did it and
+the school's name; the school codes themselves are kept out of the Logs).
+
+### Add or remove a teacher by hand
+
+The admin page does the same thing. If you ever need the command line, run these from the
+`worker` folder (`--remote` means the live store, not a test copy on your computer):
+
+```bash
+# add (the value is a note for you; any text works. The admin page also saves it as metadata)
 npx wrangler kv key put --binding AUTH --remote "teacher:ada@school.org" '{"date":"2026-12-01","kit":"Plant Cell Kit","school":"Hudson Middle School","by":"Mark"}'
 # remove (they are signed out on their next visit)
 npx wrangler kv key delete --binding AUTH --remote "teacher:ada@school.org"
@@ -229,8 +285,13 @@ can't hear that until it is back online. To sign everyone out at once, set a new
 
 Where things are kept:
 
-- **Registered teachers:** `teacher:<email>` in the `AUTH` KV store, until you delete them.
+- **Teachers on the list:** `teacher:<email>` in the `AUTH` KV store, until you remove them.
+- **School codes:** `school:<CODE>` in the same store, until you remove them, and
+  `flag:school-codes` while at least one exists (for the sign-in page; opening the admin page puts
+  it right if it is ever wrong).
 - **Codes:** in the same store, as a scrambled hash, for 10 minutes at most.
+- **When a code was last sent:** `sent:<email>`, the time only, for one minute (so a repeat
+  within 20 seconds sends no second email).
 - **Sessions:** nowhere on the server. A session is a note signed with the `SESSION_SECRET`
   secret. The server puts it in a cookie (below), and the page keeps a copy in its local storage.
   `/ask` refuses questions without one. Changing `SESSION_SECRET` signs everyone out at once.
@@ -251,6 +312,23 @@ The worksheet generator runs entirely in the browser and works offline, so its s
 on the device: it keeps out casual visitors, not someone who knows how to edit a web page. The
 Standards AI check is on the server.
 
+### Free tries
+
+Visitors who aren't signed in can try both tools before they sign in:
+
+- **Standards AI: 5 free questions**, counted on the server per visitor (IP address, or IPv6
+  /64 block, the same as the rate limits) in the `AUTH` KV store as `free:<visitor>`, for 30 days
+  from their first question. Each answer to such a visitor carries `"free_left"`; once none are
+  left, `/ask` answers `401 {"error": "signed_out", "free_left": 0}` and the page shows "Sign in"
+  and "Request kits to get teacher access". "hi" and "thanks" don't use one up. KV is eventually
+  consistent, so a couple of extra questions can slip through when sent at the same moment; the
+  6-a-minute limit keeps that small. Each free question is one KV write (the free plan allows
+  1,000 a day, shared with sign-in codes). Signed-in teachers have no limit. To change the number,
+  edit `FREE_QUESTIONS` in `src/index.js` (and `FREE` in `standards-ai/app.js`, which only shows it).
+- **Worksheet generator: 3 free worksheets** (3 version numbers; seeing one again is free),
+  counted in the browser (local storage, and a cookie for browsers that block storage), since the
+  generator works offline. Clearing them gives 3 more; that's accepted.
+
 ### Turn it on (about 10 minutes)
 
 1. Set up Resend first (see "The teacher's thank-you email" above). Sign-in codes are sent with
@@ -262,8 +340,10 @@ Standards AI check is on the server.
    npx wrangler secret put SESSION_SECRET
    ```
 
-3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Optional: `npx wrangler secret put TEACHER_EMAILS`
-   and `npx wrangler secret put SCHOOL_CODES`.
+3. Check `TEACHER_DOMAINS` in `wrangler.jsonc`. Set `npx wrangler secret put ADMIN_EMAILS` (your
+   admin addresses, comma separated) so you can use the admin page. Optional:
+   `npx wrangler secret put TEACHER_EMAILS`. School codes are made on the admin page; the
+   `SCHOOL_CODES` secret is no longer needed (codes already in it keep working).
 4. Deploy the server **before** the website: `npx wrangler deploy`. The first deploy creates the
    `AUTH` KV store by itself (if Wrangler asks, say yes; or make it with
    `npx wrangler kv namespace create AUTH` and put the `id` it prints next to `"binding": "AUTH"`).
@@ -319,8 +399,9 @@ from a script with no website at all, gets a "forbidden" reply and uses no AI an
 no email. On top of that:
 
 - one visitor can ask at most 6 questions and send 3 kit requests a minute, and make 5 sign-in
-  tries a minute (each email address also gets 5 a minute);
-- a question is only answered for a signed-in teacher (see "Teacher sign-in");
+  tries a minute (each email address also gets 5 a minute); the admin page allows 30 a minute;
+- a visitor who isn't signed in gets 5 free questions (see "Free tries"); after that, a question is
+  only answered for a signed-in teacher;
 - only small JSON messages are read (64 KB for a question, 16 KB for a request);
 - an email address may only contain the characters real addresses use, so nothing typed
   into the form can add other recipients;

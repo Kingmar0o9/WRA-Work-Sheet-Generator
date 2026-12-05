@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Mark's private results page. After editing the script, put its new hash in the policy below
      (the command is at the top of ../index.html). Answers come only from this site's server. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wXu1f6Qu5hOtsvAJV/WGAmRKiJGYSb393eNLZOrRrRg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://ai.wrastem.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ThHTS8nmPDdTfYG2c9EwHLrO1F1Ghfuuf2dNYO2Gmb4='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://ai.wrastem.com; base-uri 'none'; form-action 'none'">
 <title>Feedback results · WRA STEM Kits</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -112,12 +112,12 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
 <main class="wrap">
   <h1>Feedback results</h1>
-  <p class="sub">What people said in the survey at wrastem.com/feedback. Only you can open this page, with your key.</p>
+  <p class="sub">What people said in the survey at wrastem.com/feedback. Only admins can open this page.</p>
   <p class="demo" id="demoNote" hidden><span class="sticker">DEMO DATA: made-up answers, not real people</span></p>
 
   <div class="gate" id="gate">
-    <h2>Enter your key</h2>
-    <p class="sub">The same FEEDBACK_TOKEN you set on the server. It stays in this tab only and is forgotten when you close it.</p>
+    <h2>Sign in to see the answers</h2>
+    <p class="sub"><a href="../../admin/">Sign in on the admin page</a> with your admin email, then come back here. Or use the key below (the FEEDBACK_TOKEN set on the server). The key stays in this tab only.</p>
     <form id="gform">
       <div><label class="f" for="tok">Key</label><input id="tok" type="password" autocomplete="off" required></div>
       <p class="err" id="gerr" role="alert"></p>
@@ -229,10 +229,13 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   var ALL = [], FILT = [], notes = {}, shown = 50;
   try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) {}
   var saveNotes = function () { try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch (e) {} };
+  // The way in: the admin pass from wrastem.com/admin/ (kept in this browser), or a typed key
+  // (kept in this tab only).
+  function adminPass() { try { var p = JSON.parse(localStorage.getItem('wra-admin')); return p && p.token && p.exp > new Date().getTime() ? p.token : ''; } catch (e) { return ''; } }
+  function key() { var t = ''; try { t = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {} return t || adminPass(); }
   function fetchRows() {
-    var tok = ''; try { tok = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
-    return fetch(endpoint, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' }).then(function (r) {
-      if (r.status === 404) throw new Error('That key didn\u2019t work, or the survey isn\u2019t set up on the server yet.');
+    return fetch(endpoint, { headers: { Authorization: 'Bearer ' + key() }, cache: 'no-store' }).then(function (r) {
+      if (r.status === 404) throw new Error('That didn\u2019t work: the key or admin sign-in is wrong or has ended, or the survey isn\u2019t set up on the server yet.');
       if (!r.ok) throw new Error('The server said something went wrong (' + r.status + '). Try again in a minute.');
       return r.json();
     }, function () { throw new Error('Couldn\u2019t reach the server. Check your connection and try again.'); }).then(function (j) { return j.responses || []; });
@@ -245,8 +248,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   }
   function init() {
     if (demo) { $('topacts').hidden = true; start(demoRows()); return; }
-    var has = ''; try { has = sessionStorage.getItem(TOKEN_KEY); } catch (e) {}
-    if (has) load(); 
+    if (key()) load();
   }
   function load() {
     $('gbtn').disabled = true; $('gerr').textContent = '';

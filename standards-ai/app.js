@@ -21,7 +21,11 @@ async function loadData() {
   try {
     const cache = await caches.open('standards-ai-data-1');
     const hit = await cache.match(DATA_URL);
-    if (hit) return hit.json();
+    if (hit) {
+      // show the saved copy now, and quietly fetch the newest one for the next visit
+      fetch(DATA_URL).then((r) => (r.ok ? cache.put(DATA_URL, r) : null)).catch(() => {});
+      return hit.json();
+    }
     const res = await fetch(DATA_URL);
     if (res.ok) { cache.put(DATA_URL, res.clone()).catch(() => {}); return res.json(); }
   } catch { /* no Cache API here: just download */ }
@@ -70,6 +74,29 @@ function render(text) {
   return blocks.map((b, i) => (typeof b === 'string' ? `<p style="--i:${i}">${inline(b)}</p>`
     : `<${b.tag} style="--i:${i}">${b.items.map((it) => `<li>${inline(it)}</li>`).join('')}</${b.tag}>`)).join('');
 }
+
+// ---- free questions: a visitor who isn't signed in gets 5. The server counts them (and says how
+// many are left with each answer); this copy is only for showing the number and, once they are
+// used, the sign-in prompt (assets/js/teacher.js reads the same key before the page is drawn).
+const FREE = 5, FREE_KEY = 'wra-free-ai';
+const root_ = document.documentElement;
+const signedOut = () => root_.classList.contains('teacher-out');
+function freeUsed() { try { return Math.min(FREE, Number(localStorage.getItem(FREE_KEY)) || 0); } catch { return 0; } }
+function paintFree() {
+  const left = FREE - freeUsed();
+  $('#free-n').textContent = left > 0 ? `${left} free question${left === 1 ? '' : 's'}` : 'No free questions';
+}
+function setFreeLeft(left) {
+  try { localStorage.setItem(FREE_KEY, String(FREE - Math.max(0, Math.min(FREE, left)))); } catch { /* the server still counts */ }
+  paintFree();
+}
+// all used: the sign-in prompt (with "Request kits") instead of the chat
+function showGate() {
+  root_.classList.add('free-done');
+  window.scrollTo(0, 0);
+  $('#gate-h').focus();
+}
+paintFree();
 
 // ---- "Find it in the NGSS": the place in each standard where the topic appears, highlighted
 const KIND = { SEP: 'Science and engineering practice', DCI: 'Disciplinary core idea', CCC: 'Crosscutting concept' };
@@ -173,6 +200,8 @@ async function ask(q) {
   q = q.trim();
   if (!q || busy) return;
   if (!index) { pending = q; return; }
+  // free questions used up on this browser: the sign-in prompt, not another question
+  if (signedOut() && freeUsed() >= FREE && aiWanted && aiOn !== false && !smallTalk(q)) { showGate(); return; }
   busy = true; send.disabled = true;
   const box = addTurn(q);
   const local = search(index, q, 5).map((h) => h.pe);
@@ -202,12 +231,19 @@ async function ask(q) {
     const out = await res.json().catch(() => ({}));
     const pes = (out.sources || []).map((c) => peByCode.get(c)).filter(Boolean);
     const focus = (out.focus && out.focus.length ? out.focus : localFocus);
+    // An answer that counts free questions means the server doesn't see a sign-in (it has ended,
+    // or was signed out elsewhere): forget the saved one, so the page shows the count.
+    if (typeof out.free_left === 'number' || res.status === 401) {
+      if (root_.classList.contains('teacher-in')) {
+        try { localStorage.removeItem('wra-teacher'); } catch { /* nothing kept */ }
+        root_.classList.replace('teacher-in', 'teacher-out');
+      }
+      setFreeLeft(typeof out.free_left === 'number' ? out.free_left : 0);
+    }
     if (res.status === 401) {
-      // the sign-in has ended (or was signed out elsewhere): forget it and show the sign-in prompt
-      try { localStorage.removeItem('wra-teacher'); } catch { /* nothing kept */ }
-      document.documentElement.classList.replace('teacher-in', 'teacher-out');
+      // no free questions left: the sign-in prompt instead of this question
       box.closest('.turn').remove();
-      window.scrollTo(0, 0);
+      showGate();
     } else if (res.status === 429) {
       fill(box, { text: 'That’s a lot of questions in one minute. Give it a moment, then ask again.' });
     } else if (out.answer) {
@@ -219,7 +255,7 @@ async function ask(q) {
       fill(box, { text: 'I couldn’t check that answer against the standards, so I won’t guess. Try asking it another way. Here’s where the topic shows up in the NGSS.', heard: out.interpreted || '', cited: (pes.length ? pes : local).slice(0, 2), focus, open: true });
       turns.push({ q, a: '' });
     } else {
-      fill(box, { text: 'AI answers are resting for today, so here are the standards that match, word for word.', note: 'The free daily allowance resets at midnight UTC.', cited: (pes.length ? pes : local).slice(0, 3), focus, open: true });
+      fill(box, { text: 'AI answers have reached today’s limit, so here are the standards that match, word for word.', note: 'The daily limit resets at midnight UTC.', cited: (pes.length ? pes : local).slice(0, 3), focus, open: true });
     }
   } catch {
     aiOn = false; setMeta();
@@ -233,7 +269,12 @@ async function ask(q) {
 
 const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.3) + 'px'; };
 form.addEventListener('submit', (e) => { e.preventDefault(); const q = input.value; input.value = ''; grow(); ask(q); });
-input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    // requestSubmit is missing on iPads before iPadOS 16: press the Ask button instead
+    if (form.requestSubmit) form.requestSubmit(); else send.click();
+  }
+});
 input.addEventListener('input', grow);
 document.querySelectorAll('.starters button').forEach((b) => b.addEventListener('click', () => ask(b.textContent)));
 $('#new-chat').addEventListener('click', () => { location.href = location.pathname; });

@@ -39,7 +39,7 @@
 ]}
 </script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
+<link rel="stylesheet" href="../assets/css/site.css?v=20261201m">
 <style>
 /* Privacy page only. Shared tokens, header, footer, buttons and motion: assets/css/site.css */
 body{min-height:100vh;display:flex;flex-direction:column;line-height:1.6}
@@ -64,7 +64,8 @@ h1,h2,h3{line-height:1.02}
 .contents a[aria-current]{color:var(--ink);padding-left:6px}
 .contents a[aria-current]::after{transform:translateY(-50%) scale(1)}
 .policy{max-width:68ch;min-width:0}
-.short{border:2px solid var(--rule);border-radius:18px;padding:22px 24px;background:#fff}
+.short{border:2px solid var(--rule);border-radius:16px;padding:22px 24px;background:#fff}
+.short:focus{outline:0}
 .short h2{font-size:1.5rem}
 .short ul{margin:12px 0 0;padding-left:1.2em}
 .short li+li{margin-top:6px}
@@ -85,6 +86,16 @@ h1,h2,h3{line-height:1.02}
   .contents li{break-inside:avoid}
 }
 @media (max-width:560px){.contents ol{columns:1}}
+/* One column: the short version comes first, then the contents, then the full text. Older browsers
+   without display:contents keep the contents list on top, as before. */
+@supports (display:contents){@media (max-width:900px){
+  .policy-grid{row-gap:0}
+  .policy{display:contents}
+  .policy>*{order:2;max-width:68ch;min-width:0}
+  .policy>.short{order:0}
+  .side{order:1;margin-top:36px}
+}}
+@media (pointer:coarse){.contents a{padding-top:11px;padding-bottom:11px}}
 @media print{.side,.to-top{display:none}.policy-grid{display:block}.hero{background:none;color:var(--ink)}.hero .lede,.hero .meta{color:var(--ink)}.policy section{content-visibility:visible}}
 </style>
 </head>
@@ -107,7 +118,7 @@ h1,h2,h3{line-height:1.02}
     <div class="wrap" data-enter>
       <h1>Privacy Policy</h1>
       <p class="lede">What wrastem.com collects, why it is collected, who it is shared with and how long it is kept.</p>
-      <p class="meta"><span>Effective <b>November 18, 2026</b></span><span>14 sections</span></p>
+      <p class="meta"><span>Effective <b>December 1, 2026</b></span><span>14 sections</span></p>
     </div>
   </div>
   <div class="wrap policy-grid">
@@ -132,21 +143,21 @@ h1,h2,h3{line-height:1.02}
       </ol>
     </nav>
     </aside>
-    <article class="policy" id="policy">
-      <div class="short">
+    <article class="policy">
+      <div class="short" id="policy" tabindex="-1">
       <h2>The short version</h2>
       <ul>
         <li>When you send the Request kits form, your answers (including your email address) are collected, along with the IP address the form was sent from and the rough area that address is in.</li>
         <li>They are used to reply to you (starting with an automatic thank-you email), to fill your request, and to check that the request and any order that follows are real.</li>
         <li>Nothing is sold, and there are no ads or tracking tools on this site. The only cookie keeps you signed in to the teacher tools.</li>
-        <li>Requesting a kit lets you sign in to the teacher tools with the same email: you get a one-time code by email, which the server keeps for 10 minutes. Your browser stays signed in for 30 days after your last visit.</li>
+        <li>Once your kit is confirmed, you can sign in to the teacher tools with the email you requested it with: you get a one-time code by email, which the server keeps for 10 minutes. Your browser stays signed in for 30 days after your last visit.</li>
         <li>The server’s logs are kept for up to 7 days. The request email is kept for as long as the request or order needs it.</li>
       </ul>
     </div>
 
       <section id="s1">
       <h2>1. Who this policy covers</h2>
-      <p class="date">Effective date: November 18, 2026</p>
+      <p class="date">Effective date: December 1, 2026</p>
       <p>This Privacy Policy (the “Policy”) describes how WRA STEM Kits, a student Compass project at Western Reserve Academy (“WRA STEM Kits”, “we”, “us” or “our”), collects, uses, discloses, retains and otherwise processes information, including personal information, in connection with the website located at wrastem.com and its subdomains, including ai.wrastem.com (together, the “Site”), and the features made available through it, including the Request kits form, Standards AI and the Plant Cell Worksheet Generator (together, the “Services”).</p>
       <p>In this Policy, “personal information” means information that identifies, relates to, describes, or could reasonably be linked, directly or indirectly, with a particular person. “You” and “your” refer to any person who visits the Site or uses the Services.</p>
     </section>
@@ -173,9 +184,9 @@ h1,h2,h3{line-height:1.02}
       <h3>3.3 Information derived from your email address</h3>
       <p>We examine the domain portion of the email address you provide (the part after the “@” sign) in order to determine whether it is associated with a school or other educational institution, whether it belongs to a general-purpose or temporary email provider, whether it corresponds to the school name you entered, and whether it is configured to receive email. To make that last determination, the domain alone, and not your full email address, is submitted as a query to a public Domain Name System (“DNS”) resolver operated by Cloudflare, Inc.</p>
       <h3>3.4 Information collected when you use Standards AI</h3>
-      <p>When you ask Standards AI a question that requires a written answer, the text of your question and up to the six most recent turns of that conversation are transmitted to our server and to the artificial intelligence model that composes the answer. The question, together with technical details of the request, is recorded in the server’s logs. Your IP address is used to limit how many questions and requests may be sent within a given period. Please do not enter names or other personal information into Standards AI.</p>
+      <p>When you ask Standards AI a question that requires a written answer, the text of your question and up to the six most recent turns of that conversation are transmitted to our server and to the artificial intelligence model that composes the answer. The question, together with technical details of the request, is recorded in the server’s logs. Your IP address is used to limit how many questions and requests may be sent within a given period. If you are not signed in, your IP address (or, for an IPv6 connection, the network block it belongs to) is also used to count how many of your five (5) free questions you have used; our server keeps that count for thirty (30) days from your first question. Please do not enter names or other personal information into Standards AI.</p>
       <h3>3.5 Information collected when you sign in</h3>
-      <p>The Plant Cell Worksheet Generator and Standards AI are available to teachers who sign in. When you submit the Request kits form, the email address you give is added, together with the date, the kit requested, the name of your school and the number of sets, to our server’s list of teachers who may sign in (a request we mark “check this one” under Section 5 is not added). To sign in with an email address, you enter it and our server checks it against that list; if it is on the list, the server sends a one-time six-digit code to it. The server keeps your email address together with a scrambled (hashed) form of that code for up to ten (10) minutes, or until the code is used, so that the code can be checked. The server’s logs record that a sign-in took place and the domain of the email address (the part after the “@” sign), not the full address. If you sign in with a school code instead, the server’s logs record the name of the school the code belongs to. After you sign in, our server sets a cookie, and your browser keeps a copy of the same signed note, containing your email address (or the school’s name) and the date the sign-in ends; see Section 8. Your IP address is used to limit how many sign-in attempts may be made within a given period, including how many times a day one IP address may be told that an email address is not on the list.</p>
+      <p>The Plant Cell Worksheet Generator and Standards AI are available to teachers who sign in. Submitting the Request kits form does not by itself add you to our server’s list of teachers who may sign in. Once your kit is confirmed, we add the email address you gave, together with the date, the kit, the name of your school and any note we make about the order, to that list. To sign in with an email address, you enter it and our server checks it against that list; if it is on the list, the server sends a one-time six-digit code to it. The server keeps your email address together with a scrambled (hashed) form of that code for up to ten (10) minutes, or until the code is used, so that the code can be checked. The server’s logs record that a sign-in took place and the domain of the email address (the part after the “@” sign), not the full address. If you sign in with a school code instead, the server’s logs record the name of the school the code belongs to. After you sign in, our server sets a cookie, and your browser keeps a copy of the same signed note, containing your email address (or the school’s name) and the date the sign-in ends; see Section 8. Your IP address is used to limit how many sign-in attempts may be made within a given period, including how many times a day one IP address may be told that an email address is not on the list.</p>
       <h3>3.6 Information collected by our hosting providers</h3>
       <p>The Site’s pages are hosted by GitHub, Inc. (GitHub Pages) and our server is operated on the network of Cloudflare, Inc. As with nearly all websites, these providers receive and may log technical information each time a page or resource is requested, including the IP address, the date and time, the address requested, and browser and device information. That information is processed by those providers in accordance with their own privacy policies.</p>
       <h3>3.7 Information we do not collect</h3>
@@ -218,6 +229,7 @@ h1,h2,h3{line-height:1.02}
         <li><b>Server logs,</b> which contain a copy of each request and of each Standards AI question together with related technical information, are retained for up to seven (7) days and are then deleted automatically by our infrastructure provider.</li>
         <li><b>Request notifications</b> received by email, including the information described in Sections 3.1 to 3.3, are retained for as long as reasonably necessary to respond to and fulfil the request, to maintain a record of the request and any resulting order, and to verify it as described in Section 5, after which they are deleted.</li>
         <li><b>Saved Standards AI answers.</b> To avoid composing the same answer twice, an answer to a question may be stored for up to seven (7) days and reused when the same question is asked again. A stored answer is not associated with the person who asked the question.</li>
+        <li><b>Free question counts</b> (Section 3.4), stored under the IP address or network block a question was sent from, are kept for thirty (30) days from the first question and are then deleted automatically.</li>
         <li><b>Sign-in codes</b> and the email address they were sent to are kept by our server for up to ten (10) minutes, and are deleted as soon as the code is used or five wrong codes have been entered. Our server does not keep a list of signed-in teachers.</li>
         <li><b>The list of teachers who may sign in</b> (Section 3.5) is kept until you ask us to remove your email address from it, by replying to any email from us or by using the message box on the Request kits form, or until we remove it.</li>
       </ul>
@@ -225,8 +237,8 @@ h1,h2,h3{line-height:1.02}
 
     <section id="s8">
       <h2>8. Cookies and browser storage</h2>
-      <p>The Site’s pages do not set cookies. Our server (ai.wrastem.com) sets one cookie, and only when you sign in to the teacher tools: a strictly necessary sign-in cookie that contains a signed note with your email address (or, if you used a school code, the school’s name) and the date your sign-in ends. It can be read only by our server, not by scripts on the Site, and it is sent only to our server. It lasts thirty (30) days and is renewed for another thirty (30) days each time you open a teacher tool while signed in. Choosing “Sign out” deletes it. It is not used for advertising or tracking.</p>
-      <p>The Site also stores two settings in your browser’s local storage so that your preferences are remembered on your device: whether the 3D model on the home page is switched on, and whether written answers in Standards AI are switched on. These settings remain on your device, are not transmitted to us, and can be removed at any time by clearing your browser’s site data.</p>
+      <p>Apart from the worksheet count described below, the Site’s pages do not set cookies. Our server (ai.wrastem.com) sets one cookie, and only when you sign in to the teacher tools: a strictly necessary sign-in cookie that contains a signed note with your email address (or, if you used a school code, the school’s name) and the date your sign-in ends. It can be read only by our server, not by scripts on the Site, and it is sent only to our server. It lasts thirty (30) days and is renewed for another thirty (30) days each time you open a teacher tool while signed in. Choosing “Sign out” deletes it. It is not used for advertising or tracking.</p>
+      <p>The Site also stores two settings in your browser’s local storage so that your preferences are remembered on your device: whether the 3D model on the home page is switched on, and whether written answers in Standards AI are switched on. If you are not signed in, it also stores how many of your free tries you have used: the version numbers of up to three (3) free worksheets, and the number of free Standards AI questions. For browsers that block local storage, the worksheet generator also keeps the worksheet version numbers in a cookie for one (1) year; it is read only on your device. These settings remain on your device, are not transmitted to us, and can be removed at any time by clearing your browser’s site data.</p>
       <p>When you sign in, your browser’s local storage also keeps a copy of the same signed note, so that the worksheet generator works offline and so that sign-in works in browsers that refuse cookies. The worksheet generator reads it on your device, and Standards AI sends it to our server with each question to show that you are signed in. Choosing “Sign out” removes it, as does clearing your browser’s site data.</p>
       <p>So that the Site loads quickly on slow connections and the worksheet generator works offline, your browser also keeps a copy of the Site’s own pages and files that you have opened (its cache). This copy contains only the Site’s public pages, pictures and code: no questions you ask, nothing you type into a form, and nothing about you. It stays on your device, is not sent to us, and is removed when you clear your browser’s site data.</p>
     </section>

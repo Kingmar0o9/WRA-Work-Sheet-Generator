@@ -82,7 +82,7 @@ ${BENEFITS.map(row).join('\n')}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="rule" style="border:2px solid;${RULE}border-radius:999px;"><a class="ink" href="https://wrastem.com/" style="display:inline-block;padding:12px 24px;font-size:16px;font-weight:700;${INK}text-decoration:none;">See the kit in 3D &rarr;</a></td>
 </tr></table>
-<p class="ink2" style="margin:14px 0 0;font-size:15px;line-height:1.5;${INK2}">Or try the free <a class="link" href="https://wrastem.com/cell-kit-generator/" style="color:#124A2B;font-weight:700;">worksheet generator</a> while you wait. Sign in with this email address: no password, just a code.</p>
+<p class="ink2" style="margin:14px 0 0;font-size:15px;line-height:1.5;${INK2}">Once your kit is confirmed, you&rsquo;ll be able to sign in to the <a class="link" href="https://wrastem.com/cell-kit-generator/" style="color:#124A2B;font-weight:700;">worksheet generator</a> and Standards AI with this email address. No password, just a code.</p>
 </td></tr>
 <tr><td style="padding-top:28px;">
 <p class="ink" style="margin:0;font-size:16px;line-height:1.5;${INK}">Mark<br><span class="ink2" style="${INK2}">WRA STEM Kits, a student project at Western Reserve Academy</span></p>
@@ -98,7 +98,8 @@ ${BENEFITS.map(row).join('\n')}
     `${hi} I got your request for ${count} of the plant cell kit for ${school}. I'll email you about next steps soon.`,
     'A plant cell students can hold. A hands-on, 3D printed kit for middle school science, with free web tools that print its worksheets in one click.',
     BENEFITS.map(([t, d]) => `- ${t}: ${d}`).join('\n'),
-    'See the kit in 3D: https://wrastem.com/\nWorksheet generator: https://wrastem.com/cell-kit-generator/ (sign in with this email address: no password, just a code)',
+    'See the kit in 3D: https://wrastem.com/',
+    'Once your kit is confirmed, you\'ll be able to sign in to the worksheet generator (https://wrastem.com/cell-kit-generator/) and Standards AI with this email address. No password, just a code.',
     'Mark\nWRA STEM Kits, a student project at Western Reserve Academy',
     WHY,
     NGSS_NOTE,

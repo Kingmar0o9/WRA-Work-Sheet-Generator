@@ -42,7 +42,29 @@
 ]}
 </script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<!-- The generator is for signed-in teachers. This marks the page teacher-in, teacher-out or
+<!-- Free worksheets: a visitor who isn't signed in may make 3 worksheets (3 version numbers) before
+     the page asks them to sign in. The count is kept on this device (local storage, and a cookie for
+     browsers that block storage), because the generator works offline with no server to ask; so
+     someone who clears them gets 3 more, which is fine. Once all 3 are used this adds the class
+     free-done before the page is drawn, so it opens on the sign-in prompt. -->
+<script>
+var FREE_WS = 3, FREE_KEY = 'wra-free-ws';
+// the version numbers this browser has had for free (oldest first)
+function freeSeen() {
+  var a = [], c, i, v;
+  try { a = JSON.parse(localStorage.getItem(FREE_KEY)) || []; } catch (e) {}
+  if (!(a instanceof Array)) a = [];
+  c = /(?:^|;\s*)wra_free_ws=([\d.]+)/.exec(document.cookie);
+  if (c) { c = c[1].split('.'); for (i = 0; i < c.length; i++) { v = Number(c[i]); if (v && a.indexOf(v) < 0) a.push(v); } }
+  return a.slice(0, FREE_WS);
+}
+function freeSave(a) {
+  try { localStorage.setItem(FREE_KEY, JSON.stringify(a)); } catch (e) {}
+  try { document.cookie = 'wra_free_ws=' + a.join('.') + '; max-age=31536000; SameSite=Lax'; } catch (e) {}
+}
+if (freeSeen().length >= FREE_WS) document.documentElement.className += ' free-done';
+</script>
+<!-- The generator is unlimited for signed-in teachers. This marks the page teacher-in, teacher-out or
      teacher-check before it is drawn, and renews the sign-in (cookie and saved copy) for 30 days on
      each visit while online. Offline it trusts the saved copy, so the generator keeps working.
      This is assets/js/teacher.js (read it for the why), copied here so this page stays one
@@ -114,7 +136,7 @@ body{margin:0;font-family:'Poppins',Arial,sans-serif;color:#111;background:var(-
 .bar a.brand svg{width:26px;height:26px}
 .bar .tb-title{font-weight:700;font-size:1.02rem;letter-spacing:-.02em;color:var(--ink-2);padding-left:14px;border-left:2px solid var(--ink);line-height:1.2}
 .bar .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:.45em;min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 .92rem/1 var(--sans);letter-spacing:-.01em;cursor:pointer;text-decoration:none;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:.45em;min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 .92rem/1 var(--sans);letter-spacing:-.01em;cursor:pointer;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .pill:hover{background:var(--ink);color:var(--stock)}
 .pill.primary{background:var(--ink);color:var(--stock);min-height:46px;padding:0 20px}
 .pill.primary:hover{background:var(--leaf-deep);border-color:var(--leaf-deep)}
@@ -135,6 +157,7 @@ details.more summary:hover{color:var(--ink)}
 .tb-opt label,.tb-opt .lbl{font-weight:800;font-size:.95rem}
 .tb-opt .help{font-size:.85rem;color:var(--ink-2);line-height:1.35}
 .more>.help{font-size:.85rem;color:var(--ink-2);line-height:1.35;margin:0 0 12px}
+.more a{color:var(--ink);font-weight:700;text-underline-offset:.2em;text-decoration-thickness:2px}
 .tb-opt .tb-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tb-opt input{width:6.5em;min-height:42px;padding:0 12px;border:2px solid var(--ink);border-radius:999px;background:var(--stock);color:var(--ink);font:700 1rem var(--sans);font-variant-numeric:tabular-nums;text-align:center}
 .tb-opt input[aria-invalid="true"]{border-color:var(--coral)}
@@ -142,27 +165,51 @@ details.more summary:hover{color:var(--ink)}
 .tb-opt .err:empty{display:none}
 .tb-opt p{margin:0}
 @media (max-width:760px){
+  /* phones: the bar scrolls away with the page (stuck, it covered a quarter of the screen), the
+     download button takes the full width, the two other actions share the row under it, and
+     Sign out moves up beside the name as a plain link */
+  .bar{position:static}
+  .bar .row{position:relative}
+  .bar a.brand{min-height:44px}
   .bar .tb-title{display:none}
-  .bar .acts{margin-left:0;width:100%}
+  .bar .acts{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bar .acts .pill{justify-content:center}
+  .bar .acts .pill.primary{grid-column:1/-1;min-height:48px}
+  .bar .acts a.pill{position:absolute;right:clamp(14px,3vw,28px);top:10px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-2);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:2px}
+  .bar .acts a.pill:hover{background:none;color:var(--ink)}
+  #status,.teacher-out .free{grid-column:1/-1}
+  #status:empty{display:none}
   .pill{min-height:44px;font-size:.88rem;padding:0 14px}
+  details.more summary{min-height:44px;padding:4px 0 8px;line-height:1.3}
   .tb-grid{grid-template-columns:1fr}
   .tb-opt+.tb-opt{padding-left:0;border-left:0;border-top:2px solid var(--ink)}
 }
+/* a phone on its side: the same, so the sheet is not squeezed under a stuck bar */
+@media (max-height:520px){.bar{position:static}}
 #out{padding:24px 0}
 
-/* signed out: the sign-in prompt on the leaf field instead of the worksheets */
-.gate{display:none}
-.teacher-out .gate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;margin:0 auto;padding:clamp(40px,7vw,96px) clamp(14px,3vw,28px);font-family:var(--sans);color:var(--on-leaf)}
+/* signed out: the worksheets, with the free ones left in the bar; once those are used (free-done),
+   the sign-in prompt on the leaf field instead of the worksheets */
+.gate,.free{display:none}
+.teacher-out.free-done .gate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;margin:0 auto;padding:clamp(40px,7vw,96px) clamp(14px,3vw,28px);font-family:var(--sans);color:var(--on-leaf)}
+.gate picture{display:contents}.gate source{display:none}
 .gate img{display:block;width:100%;height:auto;border-radius:22px;background:#dcdcdc}
-@media (max-width:860px){.teacher-out .gate{grid-template-columns:1fr}.gate img{max-width:520px}}
-.teacher-out .bar .acts,.teacher-out details.more,.teacher-out #out,
+@media (max-width:860px){.teacher-out.free-done .gate{grid-template-columns:1fr}.gate img{max-width:520px}}
+.teacher-out.free-done .bar .acts,.teacher-out.free-done details.more,.teacher-out.free-done #out,.teacher-out #signout,
 .teacher-check .bar .acts,.teacher-check details.more,.teacher-check #out{display:none}
+.teacher-out .free{display:inline;font-size:.88rem;font-weight:600;color:var(--ink-2)}
+.free a{color:var(--ink);font-weight:800;text-underline-offset:.2em;text-decoration-thickness:2px}
+.gate h1:focus{outline:none}
 .gate h1{margin:0;font-size:clamp(2.4rem,4.6vw,4.2rem);font-weight:800;line-height:.98;letter-spacing:-.035em;max-width:11ch;text-wrap:balance}
 .gate p{margin:16px 0 0;max-width:40ch;font-size:clamp(1.05rem,1.2vw + .5rem,1.3rem);line-height:1.45;color:#D7EDD3}
 .gate p.meta{font-size:.95rem;max-width:52ch}
 .gate p.go{margin-top:28px}
 .gate .go a{display:inline-flex;align-items:center;gap:.55em;min-height:48px;padding:0 22px;border-radius:999px;border:2px solid var(--sun);background:var(--sun);color:var(--ink);font:700 1rem/1 var(--sans);letter-spacing:-.01em;text-decoration:none;transition:transform .3s cubic-bezier(.16,1,.3,1),background-color .2s,border-color .2s}
 .gate .go a:hover{transform:translateY(-2px);background:#FFD35E;border-color:#FFD35E}
+.gate p.go{display:flex;flex-wrap:wrap;gap:12px}
+.gate .go a.line{background:transparent;border-color:var(--on-leaf);color:var(--on-leaf)}
+.gate .go a.line:hover{background:rgba(255,255,255,.12);border-color:var(--on-leaf)}
+@media (max-width:480px){.gate .go a{width:100%;justify-content:center}}
 .gate .go svg{width:18px;height:18px}
 .gate :focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:999px}
 @media (prefers-reduced-motion:reduce){.gate .go a{transition:none}.gate .go a:hover{transform:none}}
@@ -271,7 +318,8 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
       <button class="pill primary" id="pdfws" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download worksheet PDF</button>
       <button class="pill" id="pdfkey" type="button">Answer key PDF</button>
       <button class="pill" id="gen" type="button">New worksheet</button>
-      <a class="pill" href="../sign-in/?out=1">Sign out</a>
+      <a class="pill" id="signout" href="../sign-in/?out=1">Sign out</a>
+      <span class="free" id="free"><span id="free-n">3 free worksheets</span> left · <a href="../sign-in/?next=worksheets">Sign in</a> for unlimited</span>
       <span id="status" role="status" aria-live="polite"></span>
     </div>
   </div>
@@ -298,16 +346,18 @@ h2{font-size:17pt;margin:0;display:flex;align-items:center;gap:10px}
     <p class="help">The PDFs are pictures of the pages, so screen readers can't read them; the worksheet shown on this page can be. <a href="../accessibility/">Accessibility</a></p>
   </details>
 </header>
+<main>
 <section class="gate" aria-labelledby="gate-h">
   <div>
-    <h1 id="gate-h">Sign in to make worksheets.</h1>
-    <p>The worksheet generator is for teachers. Sign in with the email you used to request your kit: no password, just a 6-digit code.</p>
-    <p class="go"><a href="../sign-in/?next=worksheets">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <h1 id="gate-h" tabindex="-1">Sign in for more worksheets.</h1>
+    <p>You’ve used your 3 free worksheets. Once your kit is confirmed, sign in to make as many as you like. No password, just a 6-digit code sent to your email.</p>
+    <p class="go"><a href="../sign-in/?next=worksheets">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="line" href="../purchase/">Request kits to get teacher access</a></p>
     <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser, and the generator keeps working offline.</p>
   </div>
-  <img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall.">
+  <picture><source type="image/avif" srcset="../assets/img/photos/kit-assembled-angle-1000.avif?v=20261115c"><source type="image/webp" srcset="../assets/img/photos/kit-assembled-angle-1000.webp?v=20261115c"><img src="../assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" width="1000" height="750" loading="lazy" decoding="async" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall."></picture>
 </section>
 <div id="out"></div>
+</main>
 
 <!-- The PDF tools (html2canvas and jsPDF). Kept in this file so PDFs work offline, but stored as
      plain text: the page shows the worksheet first, and the tools start only when a PDF is needed
@@ -1013,7 +1063,21 @@ function build(ver){
     <div class="foot"><span>Answer Key · Version ${ver}</span><span>WRA STEM Kits · Western Reserve Academy</span></div></div>`;
 }
 
-function render(vers){document.getElementById("out").innerHTML=vers.map(build).join("");document.getElementById("ver").value=vers[0];window.scrollTo(0,0);}
+/* Free worksheets (the counting is in the script at the top). A visitor who isn't signed in may see
+   3 different version numbers; showing one they already had again is free. Asking for more than are
+   left makes as many as are left; asking with none left shows the sign-in prompt. */
+const signedOut=()=>document.documentElement.classList.contains("teacher-out");
+function paintFree(){const left=FREE_WS-freeSeen().length;document.getElementById("free-n").textContent=left>0?left+" free worksheet"+(left===1?"":"s"):"No free worksheets";}
+function showGate(){document.documentElement.classList.add("free-done");window.scrollTo(0,0);document.getElementById("gate-h").focus();}
+function allow(vers){
+  if(!signedOut()) return vers;
+  const seen=freeSeen(),ok=vers.filter(v=>seen.indexOf(v)>=0||(seen.length<FREE_WS&&seen.push(v)));
+  freeSave(seen);paintFree();
+  if(!ok.length) showGate();
+  else if(ok.length<vers.length){const st=document.getElementById("status");st.className="";st.textContent="Made "+ok.length+". Those were your last free worksheets.";}
+  return ok;
+}
+function render(vers){vers=allow(vers);if(!vers.length)return;document.getElementById("out").innerHTML=vers.map(build).join("");document.getElementById("ver").value=vers[0];window.scrollTo(0,0);}
 function newVersions(){const n=Math.max(1,Math.min(30,parseInt(document.getElementById("count").value)||1));const s=new Set();while(s.size<n)s.add(1000+Math.floor(Math.random()*9000));render([...s]);}
 document.getElementById("gen").onclick=newVersions;
 document.getElementById("load").onclick=()=>{
@@ -1021,6 +1085,8 @@ document.getElementById("load").onclick=()=>{
   if(v>=1000&&v<=9999){err.textContent="";inp.setAttribute("aria-invalid","false");render([v]);}
   else{err.textContent="Version numbers go from 1000 to 9999. Check the number at the bottom of the worksheet.";inp.setAttribute("aria-invalid","true");inp.focus();}
 };
+// Enter in the version box does the same as the Load button
+document.getElementById("ver").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();document.getElementById("load").click();}});
 // phones: shrink each 8.5 in sheet to fit the screen (the PDF and printing always use full size)
 function fit(){const w=document.documentElement.clientWidth;document.documentElement.style.setProperty("--fit",Math.min(1,(w-16)/816).toFixed(3));}
 fit();addEventListener("resize",fit);
@@ -1032,10 +1098,17 @@ addEventListener("beforeprint",markFirst);
 function doPrint(c){document.body.className=c;markFirst();try{window.print();}catch(e){}setTimeout(()=>document.body.className="",500);}
 document.getElementById("pws").onclick=()=>doPrint("p-ws");
 document.getElementById("pkey").onclick=()=>doPrint("p-key");
-/* signed in: build the first worksheet (now, or once the sign-in check above says so) */
-var started=false;
-window.wraOnTeacher=function(s){if(s==="in"&&!started){started=true;newVersions();}};
-if(document.documentElement.classList.contains("teacher-in"))window.wraOnTeacher("in");
+/* Build the first worksheet once the sign-in check above knows who this is: signed in, a new one;
+   signed out, the last free one this browser had (or a new one, if free ones are left). */
+window.wraOnTeacher=function(s){
+  paintFree();
+  if(s==="check"||document.getElementById("out").children.length)return;
+  if(s==="in")return newVersions();
+  if(document.documentElement.classList.contains("free-done"))return;
+  const seen=freeSeen();
+  if(seen.length)render([seen[seen.length-1]]);else newVersions();
+};
+window.wraOnTeacher(document.documentElement.classList.contains("teacher-in")?"in":signedOut()?"out":"check");
 
 /* Keep a copy of this page on the device (see /sw.js): it opens instantly next time, even offline. */
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){

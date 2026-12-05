@@ -7,8 +7,8 @@
      the 3D model come only from this site, and the page may not send anything to another site.
      ('unsafe-eval' is there for the 3D model: older browsers need it to run the model's decoder.) -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'">
-<title>WRA STEM Kits · Hands-on STEM kits and student engineering</title>
-<meta name="description" content="WRA STEM Kits: affordable, reusable, hands-on STEM kits for middle school science classrooms. An interactive, 3D printed plant cell model that students take apart and rebuild: a hands-on learning activity for life science and biology, with printable worksheets, answer keys and Standards AI for teachers. Designed and engineered by a student at Western Reserve Academy (WRA) to align with NGSS MS-LS1-2.">
+<title>WRA STEM Kits · A 3D printed plant cell kit for middle school science</title>
+<meta name="description" content="WRA STEM Kits makes hands-on science kits for middle school. The first is a 12-piece, 3D printed plant cell that students take apart and rebuild, year after year. Teachers get a worksheet generator with answer keys, and Standards AI. Designed and built by a student at Western Reserve Academy (WRA) to align with NGSS MS-LS1-2.">
 <!-- Search engines may show a large picture and a full-length description for this page. -->
 <meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#124A2B">
@@ -26,8 +26,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="WRA STEM Kits">
 <meta property="og:url" content="https://wrastem.com/">
-<meta property="og:title" content="WRA STEM Kits · Hands-on STEM kits and student engineering">
-<meta property="og:description" content="Affordable, reusable, hands-on STEM kits for middle school science classrooms. An interactive, 3D printed plant cell model that students take apart and rebuild, with printable worksheets and Standards AI for teachers. Designed and engineered by a student at Western Reserve Academy (WRA).">
+<meta property="og:title" content="WRA STEM Kits · A 3D printed plant cell kit for middle school science">
+<meta property="og:description" content="A 12-piece, 3D printed plant cell that middle school students take apart and rebuild, year after year. Teachers get a worksheet generator and Standards AI. Designed and built by a student at Western Reserve Academy (WRA).">
 <meta property="og:image" content="https://wrastem.com/assets/img/social-card.jpg?v=20261115b">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -43,7 +43,7 @@
   "description":"Affordable, hands-on STEM kits for middle school science classrooms, 3D printed and reusable, with a worksheet generator and Standards AI for teachers. A student engineering project at Western Reserve Academy (WRA).",
   "keywords":"WRA STEM, WRA STEM Kits, hands-on STEM kits, hands-on science kits, hands-on activities, hands-on education, student engineering, engineering design, 3D printed plant cell model, middle school science, affordable science kits, Western Reserve Academy",
   "knowsAbout":["STEM education","Hands-on learning","Hands-on science activities","Middle school science","3D printing","Engineering design","CAD modeling","Plant cells","Next Generation Science Standards"]},
- {"@type":"WebPage","@id":"https://wrastem.com/#webpage","url":"https://wrastem.com/","name":"WRA STEM Kits · Hands-on STEM kits and student engineering","inLanguage":"en",
+ {"@type":"WebPage","@id":"https://wrastem.com/#webpage","url":"https://wrastem.com/","name":"WRA STEM Kits · A 3D printed plant cell kit for middle school science","inLanguage":"en",
   "isPartOf":{"@id":"https://wrastem.com/#website"},"about":{"@id":"https://wrastem.com/#org"},
   "primaryImageOfPage":{"@id":"https://wrastem.com/#kit-photo"},
   "image":["https://wrastem.com/assets/img/photos/kit-assembled-angle-square.jpg","https://wrastem.com/assets/img/photos/kit-assembled-angle.jpg","https://wrastem.com/assets/img/social-card.jpg"]},
@@ -52,14 +52,14 @@
 ]}
 </script>
 <link rel="preload" href="assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/img/cell-assembled.webp?v=20261115b" as="image" fetchpriority="high">
+<link rel="preload" href="assets/img/cell-assembled.avif?v=20261115b" as="image" type="image/avif" fetchpriority="high">
 <script>
   // Decide early whether this device should run the live 3D model.
   // Slow or software-only graphics get still pictures of the same model instead.
   (function () {
     var d = document.documentElement; d.classList.remove('js-off');
-    var q = location.search, pref = null;
-    try { pref = localStorage.getItem('wra-3d'); } catch (e) {}
+    var q = location.search, pref = null, glOk = null;
+    try { pref = localStorage.getItem('wra-3d'); glOk = localStorage.getItem('wra-gl'); } catch (e) {}
     function capable() {
       if (/[?&]3d=force/.test(q) || /[?&]poster=/.test(q)) return true;
       if (/[?&]3d=off/.test(q) || pref === 'off') return false;
@@ -70,6 +70,9 @@
       if (n.connection && /(^|-)2g$|^3g$/.test(n.connection.effectiveType || '')) return false;
       if (n.deviceMemory && n.deviceMemory < 2) return false;
       if (n.hardwareConcurrency && n.hardwareConcurrency < 3) return false;
+      // Starting the graphics card to ask what it is takes a moment before anything is drawn,
+      // so a device that passed is remembered for two weeks and not asked again until then.
+      if (glOk && new Date().getTime() - glOk < 12096e5) return true;
       try {
         var c = document.createElement('canvas');
         var gl = c.getContext('webgl2') || c.getContext('webgl');
@@ -79,12 +82,13 @@
         var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
         if (/swiftshader|llvmpipe|software|basic render/i.test(r)) return false;
       } catch (e) { return false; }
+      try { localStorage.setItem('wra-gl', String(new Date().getTime())); } catch (e) {}
       return true;
     }
     d.classList.add(capable() ? 'want-3d' : 'no-3d');
   })();
 </script>
-<link rel="stylesheet" href="assets/css/site.css?v=20261117a">
+<link rel="stylesheet" href="assets/css/site.css?v=20261201m">
 <style>
 /* Home page only. Shared tokens, header, footer, buttons and motion: assets/css/site.css */
 .site-head{position:fixed;left:0;right:0;top:0}
@@ -93,7 +97,7 @@
 .stage{position:relative;height:260vh;height:260svh;background:var(--leaf);color:var(--on-leaf);--p:0}
 .stage-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
 .stage-art{position:absolute;inset:0}
-.poster-frame{position:absolute;right:max(var(--gutter),calc((100% - var(--max)) / 2 + var(--gutter)));top:52%;transform:translateY(-50%);width:min(calc(100% - 540px),112vh,62.5rem);aspect-ratio:4/3}
+.poster-frame{position:absolute;right:max(var(--gutter),calc((100% - var(--max)) / 2 + var(--gutter)));top:52%;transform:translate(16.5%,-50%);width:min(calc((100% - 540px) * 1.175),131vh,73rem);aspect-ratio:4/3}
 .poster-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .poster-frame .label{left:var(--lx);top:var(--ly);opacity:calc((var(--p) - .75) * 4)}
 .poster-b{opacity:calc((var(--p) - .3) * 2.5)}
@@ -233,7 +237,7 @@
 .parts-sheet button:active{transform:scale(.97)}
 .parts-sheet button[aria-pressed="true"]{border-color:var(--sun);background:rgba(246,195,67,.14)}
 .parts-sheet img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;transition:transform .5s var(--ease)}
-.parts-sheet button:hover img{transform:translateY(-3px) scale(1.04)}
+@media (hover:hover){.parts-sheet button:hover img{transform:translateY(-3px) scale(1.04)}}
 .parts-sheet .sheet-note{display:flex;align-items:center;justify-content:center;margin:0;padding:12px;border:2px dashed rgba(215,237,211,.4);border-radius:14px;color:var(--on-leaf-2);font-size:.88rem;font-weight:700;line-height:1.3;text-align:center}
 @media (max-width:520px){.parts-sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -246,6 +250,8 @@
 .chips .sep{flex-basis:100%;height:6px}
 .chips .more{border-color:var(--ink-2);color:var(--ink-2)}
 .chips-cap{flex-basis:100%;font-size:.82rem;font-weight:700;color:var(--ink-2);margin:0 0 2px}
+/* fingers: the part picker and the model's own buttons are 44px tall */
+@media (pointer:coarse){.chips button,.viewer-tools button{min-height:44px}.chips button{padding:0 16px}}
 
 /* what the picked part does */
 .info{margin-top:24px;min-height:190px;padding:20px 22px 22px;border:2px solid var(--rule);border-radius:16px;background:#fff;scroll-margin-bottom:16px}
@@ -275,19 +281,19 @@
 .tools .sec-head .intro{color:var(--on-leaf-2);margin-top:0;max-width:40ch}
 .tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4vw,28px);margin-top:clamp(32px,5vw,56px)}
 .tool{position:relative;display:flex;flex-direction:column;height:100%;background:var(--stock);color:var(--ink);border-radius:22px;overflow:hidden;text-decoration:none;transition:transform .4s var(--ease)}
-.tool:hover{transform:translateY(-4px)}
-.tool:active{transform:translateY(-1px)}
+@media (hover:hover){.tool:hover{transform:translateY(-4px)}}
+.tool:active{transform:scale(.99);transition-duration:.12s}
 .tool:focus-visible{outline:3px solid var(--sun);outline-offset:4px;border-radius:22px}
 .tool-shot{position:relative;aspect-ratio:16/9;overflow:hidden;background:#E3EAE1;padding:22px 22px 0;border-bottom:2px solid var(--ink)}
-.tool-shot img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top center;border:2px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;transform-origin:50% 100%;transition:transform .8s var(--ease)}
-.tool:hover .tool-shot img{transform:translateY(-6px)}
+.tool-shot img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top center;border:2px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;transform-origin:50% 100%;transition:transform .6s var(--ease)}
+@media (hover:hover){.tool:hover .tool-shot img{transform:translateY(-6px)}}
 .tool-body{display:grid;gap:10px;padding:22px 24px 24px}
 .tool-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .tool h3{font-size:clamp(1.5rem,2vw,1.9rem);letter-spacing:-.03em}
 .tool p{color:var(--ink-2);max-width:46ch;font-size:1rem;line-height:1.5}
 .tool .go{display:inline-flex;align-items:center;gap:.5em;margin-top:6px;font-weight:800;color:var(--ink)}
 .tool .go svg{width:18px;height:18px;transition:transform .35s var(--ease)}
-.tool:hover .go svg{transform:translateX(4px)}
+@media (hover:hover){.tool:hover .go svg{transform:translateX(4px)}}
 .tool-soon{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:clamp(16px,2.4vw,28px);padding:18px 24px;border:2px dashed rgba(215,237,211,.45);border-radius:22px;color:var(--on-leaf-2)}
 .tool-soon h3{font-size:1.25rem;letter-spacing:-.02em;color:var(--on-leaf)}
 .tool-soon .tag.soon{color:var(--sun);border-color:var(--sun)}
@@ -318,9 +324,12 @@
 .spec .photo dt{padding:18px 20px 14px}
 .spec .photo dd{display:flex;flex:1 0 auto}
 .spec .photo a{position:relative;display:block;flex:1;min-height:240px;aspect-ratio:10/7;overflow:hidden;background:#dcdcdc;color:inherit}
-.spec .photo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease)}
-.spec .photo a:hover img{transform:scale(1.03)}
-.spec .photo a:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+.spec .photo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+@media (hover:hover){
+  .spec .photo a:hover img{transform:scale(1.03)}
+  .spec .photo a:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+}
+.spec .photo a:active .kit-photo-cue{transform:scale(.96);transition-duration:.1s}
 .spec .photo a:focus-visible{outline:3px solid var(--ink);outline-offset:-5px}
 .spec .status{background:var(--sun);grid-column:1/-1;min-height:0}
 .spec .status:hover{background:var(--sun)}
@@ -345,11 +354,19 @@
 .tools+.buy{border-top:2px solid rgba(246,247,242,.12)}
 /* the kit photo: opens the photo gallery (assets/js/gallery.js) */
 .kit-photo{position:relative;display:block;border-radius:22px;overflow:hidden;background:#dcdcdc;color:inherit;text-decoration:none}
-.kit-photo img{display:block;width:100%;height:auto;transition:transform .8s var(--ease)}
-.kit-photo:hover img{transform:scale(1.03)}
+.kit-photo{transition:transform .2s var(--ease)}
+.kit-photo:active{transform:scale(.99)}
+.kit-photo img{display:block;width:100%;height:auto;transition:transform .6s var(--ease)}
 .kit-photo-cue{position:absolute;right:14px;top:14px;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;background:var(--ink);color:var(--stock);font:700 .9rem/1 var(--sans);letter-spacing:-.01em;transition:background-color .2s,transform .3s var(--ease)}
 .kit-photo-cue svg{width:16px;height:16px}
-.kit-photo:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+/* on the laid-out photo the top right corner holds the yellow tray, so the button sits top left */
+.buy-art .kit-photo-cue{right:auto;left:14px}
+@media (max-width:600px){.buy-art .kit-photo-cue{left:10px}}
+@media (hover:hover){
+  .kit-photo:hover img{transform:scale(1.03)}
+  .kit-photo:hover .kit-photo-cue{background:var(--leaf-deep);transform:translateY(-2px)}
+}
+.kit-photo:active .kit-photo-cue{transform:scale(.96);transition-duration:.1s}
 .kit-photo:focus-visible{outline:3px solid var(--sun);outline-offset:4px;border-radius:22px}
 @media (max-width:600px){.kit-photo-cue{right:10px;top:10px;min-height:34px;padding:0 12px;font-size:.8rem;gap:6px}.kit-photo-cue svg{width:14px;height:14px}}
 
@@ -382,8 +399,8 @@
     <div class="stage-sticky">
       <div class="stage-art">
         <div class="poster-frame">
-        <img class="poster-a" src="assets/img/cell-assembled.webp?v=20261115b" width="1600" height="1200" alt="The 3D printed plant cell kit, fully assembled: a six-sided cell wall around a yellow cell membrane, with the nucleus, chloroplast, mitochondria and other organelles pressed into the cytoplasm." fetchpriority="high">
-        <img class="poster-b" src="assets/img/cell-exploded.webp?v=20261115b" width="1600" height="1200" alt="The same kit pulled apart into layers: cell wall at the bottom, then the membrane, the cytoplasm tray, and each organelle lifted above its pocket." loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/cell-assembled.avif?v=20261115b"><img class="poster-a" src="assets/img/cell-assembled.webp?v=20261115b" width="1600" height="1200" alt="The 3D printed plant cell kit, fully assembled: a six-sided cell wall around a yellow cell membrane, with the nucleus, chloroplast, mitochondria and other organelles pressed into the cytoplasm." fetchpriority="high"></picture>
+        <picture><source type="image/avif" srcset="assets/img/cell-exploded.avif?v=20261115b"><img class="poster-b" src="assets/img/cell-exploded.webp?v=20261115b" width="1600" height="1200" alt="The same kit pulled apart into layers: cell wall at the bottom, then the membrane, the cytoplasm tray, and each organelle lifted above its pocket." loading="lazy" decoding="async" fetchpriority="low"></picture>
         <div class="label" data-plabel="wall" style="--lx:55.3%;--ly:84.2%"><span>Cell wall</span></div>
         <div class="label" data-plabel="membrane" style="--lx:47.3%;--ly:68.8%"><span>Cell membrane</span></div>
         <div class="label" data-plabel="cytoplasm" style="--lx:49.9%;--ly:48.3%"><span>Cytoplasm</span></div>
@@ -413,7 +430,7 @@
       <div class="stage-copy copy-a">
         <div class="wrap" data-enter>
           <h1>A plant cell you can take apart.</h1>
-          <p class="lede"><span class="long">A hands-on, 12-piece, 3D printed plant cell kit for middle school science. Students take it apart, explain what each part does, and rebuild it to show how the parts keep the whole cell alive.</span><span class="short">A hands-on, 3D printed plant cell kit that students take apart and rebuild.</span></p>
+          <p class="lede"><span class="long">A 12-piece, 3D printed plant cell for middle school science. Students take it apart, say what each part does, and put it back together to show how the parts keep the cell alive.</span><span class="short">A 3D printed plant cell that students take apart and put back together.</span></p>
           <div class="actions">
             <a class="btn btn-sun down" href="#stage-b">See it come apart
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -427,7 +444,7 @@
       <div class="stage-copy copy-b" id="stage-b-copy">
         <div class="wrap">
           <h2>12 custom-designed, 3D printed pieces.</h2>
-          <p class="lede"><span class="long">Each organelle has its own shaped slot, and magnets hold it in place. Students lift a part out, name it, explain its job, and set it back. By the time every piece is back, they have explained the whole cell.</span><span class="short">Each organelle has its own shaped slot, and magnets hold it in place.</span></p>
+          <p class="lede"><span class="long">Each organelle has its own shaped slot, and magnets hold it in place. Students lift a part out, name it, explain its job, and set it back. By the time the last piece is back in, they’ve explained the whole cell.</span><span class="short">Each organelle has its own shaped slot, and magnets hold it in place.</span></p>
           <p class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Nothing gets used up, so the same kit works for next year’s classes too.</p>
         </div>
       </div>
@@ -447,21 +464,21 @@
       <div class="viewer">
         <div class="parts-sheet on-leaf" role="group" aria-label="Every piece of the kit, laid out">
           <p class="sheet-cap">Every piece of the kit, laid out. Pick one to see what it does.</p>
-          <button type="button" data-part="wall" aria-pressed="false"><img src="assets/img/parts/wall.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Cell wall</span></button>
-          <button type="button" data-part="membrane" aria-pressed="false"><img src="assets/img/parts/membrane.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Cell membrane</span></button>
-          <button type="button" data-part="cytoplasm" aria-pressed="false"><img src="assets/img/parts/cytoplasm.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Cytoplasm</span></button>
-          <button type="button" data-part="nucleus" aria-pressed="false"><img src="assets/img/parts/nucleus.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Nucleus</span></button>
-          <button type="button" data-part="chloroplast" aria-pressed="false"><img src="assets/img/parts/chloroplast.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Chloroplast</span></button>
-          <button type="button" data-part="mitochondrion" aria-pressed="false"><img src="assets/img/parts/mitochondrion.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Mitochondrion</span></button>
-          <button type="button" data-part="golgi" aria-pressed="false"><img src="assets/img/parts/golgi.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Golgi apparatus</span></button>
-          <button type="button" data-part="er" aria-pressed="false"><img src="assets/img/parts/er.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Endoplasmic reticulum</span></button>
-          <button type="button" data-part="vacuole" aria-pressed="false"><img src="assets/img/parts/vacuole.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Central vacuole</span></button>
-          <button type="button" data-part="peroxisome" aria-pressed="false"><img src="assets/img/parts/peroxisome.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Peroxisome</span></button>
-          <button type="button" data-part="amyloplast" aria-pressed="false"><img src="assets/img/parts/amyloplast.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"><span>Amyloplast</span></button>
+          <button type="button" data-part="wall" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/wall.avif?v=20261115b"><img src="assets/img/parts/wall.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Cell wall</span></button>
+          <button type="button" data-part="membrane" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/membrane.avif?v=20261115b"><img src="assets/img/parts/membrane.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Cell membrane</span></button>
+          <button type="button" data-part="cytoplasm" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/cytoplasm.avif?v=20261115b"><img src="assets/img/parts/cytoplasm.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Cytoplasm</span></button>
+          <button type="button" data-part="nucleus" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/nucleus.avif?v=20261115b"><img src="assets/img/parts/nucleus.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Nucleus</span></button>
+          <button type="button" data-part="chloroplast" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/chloroplast.avif?v=20261115b"><img src="assets/img/parts/chloroplast.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Chloroplast</span></button>
+          <button type="button" data-part="mitochondrion" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/mitochondrion.avif?v=20261115b"><img src="assets/img/parts/mitochondrion.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Mitochondrion</span></button>
+          <button type="button" data-part="golgi" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/golgi.avif?v=20261115b"><img src="assets/img/parts/golgi.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Golgi apparatus</span></button>
+          <button type="button" data-part="er" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/er.avif?v=20261115b"><img src="assets/img/parts/er.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Endoplasmic reticulum</span></button>
+          <button type="button" data-part="vacuole" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/vacuole.avif?v=20261115b"><img src="assets/img/parts/vacuole.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Central vacuole</span></button>
+          <button type="button" data-part="peroxisome" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/peroxisome.avif?v=20261115b"><img src="assets/img/parts/peroxisome.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Peroxisome</span></button>
+          <button type="button" data-part="amyloplast" aria-pressed="false"><picture><source type="image/avif" srcset="assets/img/parts/amyloplast.avif?v=20261115b"><img src="assets/img/parts/amyloplast.webp?v=20261115b" width="480" height="360" alt="" loading="lazy" decoding="async"></picture><span>Amyloplast</span></button>
           <p class="sheet-note">Plus the nucleolus, which sits inside the nucleus.</p>
         </div>
         <div class="viewer-box on-leaf" id="viewer-box">
-          <img src="assets/img/cell-exploded.webp?v=20261115b" width="1600" height="1200" alt="" loading="lazy" decoding="async">
+          <picture><source type="image/avif" srcset="assets/img/cell-exploded.avif?v=20261115b"><img src="assets/img/cell-exploded.webp?v=20261115b" width="1600" height="1200" alt="" loading="lazy" decoding="async"></picture>
           <div id="viewer-canvas"></div>
           <p class="viewer-name" id="viewer-name" aria-hidden="true" hidden></p>
           <p class="viewer-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.4-1.8L9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="h3d">Drag to turn. <span class="click">Click</span><span class="tap">Tap</span> a part.</span><span class="h2d">Pick a part below.</span></p>
@@ -506,7 +523,7 @@
       <div class="tool-grid">
         <div data-reveal>
           <a class="tool" href="cell-kit-generator/">
-            <div class="tool-shot"><img src="assets/img/tools/generator.webp?v=20261117a" width="960" height="600" alt="The worksheet generator showing the first page of a plant cell worksheet: a goal box and a cell drawing with lettered parts to label." loading="lazy" decoding="async"></div>
+            <div class="tool-shot"><picture><source type="image/avif" srcset="assets/img/tools/generator.avif?v=20261117a"><img src="assets/img/tools/generator.webp?v=20261117a" width="960" height="600" alt="The worksheet generator showing the first page of a plant cell worksheet: a goal box and a cell drawing with lettered parts to label." loading="lazy" decoding="async"></picture></div>
             <div class="tool-body">
               <div class="tool-top"><h3>Worksheet Generator</h3><span class="tag live">Ready now</span></div>
               <p>Print a new plant cell worksheet and answer key in one click. Each worksheet has a version number, so you can print the same one again later.</p>
@@ -516,7 +533,7 @@
         </div>
         <div data-reveal style="--i:1">
           <a class="tool" href="standards-ai/">
-            <div class="tool-shot"><img src="assets/img/tools/standards-ai.webp?v=20261117a" width="960" height="600" alt="Standards AI answering “What are mitochondria?” in plain words, with key facts and an everyday comparison." loading="lazy" decoding="async"></div>
+            <div class="tool-shot"><picture><source type="image/avif" srcset="assets/img/tools/standards-ai.avif?v=20261117a"><img src="assets/img/tools/standards-ai.webp?v=20261117a" width="960" height="600" alt="Standards AI answering “What are mitochondria?” in plain words, with key facts and an everyday comparison." loading="lazy" decoding="async"></picture></div>
             <div class="tool-body">
               <div class="tool-top"><h3>Standards AI</h3><span class="tag live">Ready now</span></div>
               <p>Ask what a science idea means, what students learn about it at each grade, or how to teach it. You get a plain answer, and anything it takes from the Next Generation Science Standards links to the exact spot in the standard.</p>
@@ -551,10 +568,10 @@
           <div data-reveal style="--i:1" class="cell"><dt>Reusable</dt><dd><strong>For years</strong>Nothing gets used up, so one kit serves class after class</dd></div>
           <div data-reveal style="--i:2" class="cell"><dt>For</dt><dd><strong>Grades 6–8</strong>Middle school life science</dd></div>
           <div data-reveal style="--i:3" class="cell"><dt>Standard</dt><dd><strong>MS-LS1-2</strong>Designed to align with the NGSS</dd></div>
-          <div data-reveal style="--i:0" class="cell photo"><dt>The printed kit, photographed</dt><dd><a href="assets/img/photos/kit-assembled-angle.jpg?v=20261115c" data-gallery data-index="2"><img src="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" srcset="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.jpg?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px" width="1600" height="1200" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall." loading="lazy" decoding="async"><span class="kit-photo-cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>See all 8 photos</span></a></dd></div>
+          <div data-reveal style="--i:0" class="cell photo"><dt>The printed kit, photographed</dt><dd><a href="assets/img/photos/kit-assembled-angle.jpg?v=20261115c" data-gallery data-index="2"><picture><source type="image/avif" srcset="assets/img/photos/kit-assembled-angle-1000.avif?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.avif?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px"><source type="image/webp" srcset="assets/img/photos/kit-assembled-angle-1000.webp?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.webp?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px"><img src="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" srcset="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.jpg?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px" width="1600" height="1200" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall." loading="lazy" decoding="async"></picture><span class="kit-photo-cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>See all 8 photos</span></a></dd></div>
           <div data-reveal style="--i:1" class="cell wide"><dt>Design and engineering</dt><dd><strong>By a student</strong>Mark, a student at Western Reserve Academy (WRA), designed the kit, modeled every piece in CAD and 3D printed it as a Compass project.</dd></div>
           <div data-reveal style="--i:2" class="cell wide"><dt>How it holds together</dt><dd><strong>Magnets</strong>Each piece has its own shaped slot, and magnets hold it in place. The small holes are for labels.</dd></div>
-          <div data-reveal style="--i:0" class="cell wide"><dt>Comes with every kit</dt><dd><strong>Teacher tools</strong>A plant cell worksheet generator and Standards AI, a teaching assistant for science. An instruction sheet editor is on the way.</dd></div>
+          <div data-reveal style="--i:0" class="cell wide"><dt>Comes with every kit</dt><dd><strong>Teacher tools</strong>A plant cell worksheet generator and Standards AI, a teaching assistant for science. Anyone can try them: 3 free worksheets and 5 free questions, then sign in. An instruction sheet editor is on the way.</dd></div>
           <div data-reveal style="--i:1" class="cell wide"><dt>Same words as the standard</dt><dd>MS-LS1-2 names five parts: the nucleus, chloroplast, mitochondrion, cell membrane and cell wall. The kit labels them with the same words, so what students say matches what the standard asks.</dd></div>
           <div data-reveal style="--i:2" class="cell wide"><dt>Each worksheet</dt><dd><strong>3 pages + answer key</strong>Six sections, from labeling the cell to short written answers. Every question sticks to the five parts MS-LS1-2 names and comes from a fixed bank of 68 that a teacher can review.</dd></div>
           <div data-reveal style="--i:3" class="cell"><dt>Version number</dt><dd><strong>1000–9999</strong>Type the number to print that exact worksheet again</dd></div>
@@ -564,7 +581,7 @@
             <p><b>Every part has a job.</b> Each structure in a cell has a specific job; the cell membrane, for example, controls what goes in and out. Each piece of the kit is one of those structures, so students can study them one at a time.<small>NGSS core idea: LS1.A Structure and Function</small></p>
             <p><b>The parts work as one.</b> A cell stays alive because its parts work together. When students fit every piece back into its slot, they see how the parts make up one cell.<small>NGSS crosscutting concept: Structure and Function</small></p>
           </dd></div>
-          <div data-reveal style="--i:2" class="cell wide status"><dt>Where things stand</dt><dd>The kit is printed, and the worksheet generator and Standards AI both work. A science teacher will review every worksheet question before students see it. Nothing has been tried in a classroom yet. If you would like your class to be one of the first, <a href="purchase/">request a set</a>.</dd></div>
+          <div data-reveal style="--i:2" class="cell wide status"><dt>Where things stand</dt><dd>The kit is printed, and the worksheet generator and Standards AI both work. A science teacher will review every worksheet question before students see it. Nothing has been tried in a classroom yet. If you’d like your class to be one of the first, <a href="purchase/">request a set</a>.</dd></div>
         </dl>
       </div>
     </div>
@@ -572,7 +589,7 @@
 
   <section class="buy on-leaf" id="buy" aria-labelledby="buy-h">
     <div class="wrap buy-grid">
-      <div class="buy-copy">
+      <div class="buy-copy" data-reveal style="--i:0">
         <h2 id="buy-h">Bring the kit to your classroom.</h2>
         <p class="lede">12 custom-designed, 3D printed pieces for students to take apart, name and rebuild, year after year. Every kit comes with the worksheet generator and Standards AI.</p>
         <div class="actions">
@@ -582,9 +599,9 @@
         </div>
         <p class="buy-note">Tell me how many sets you need, and I’ll reply by email as soon as I can.</p>
       </div>
-      <figure class="buy-art">
+      <figure class="buy-art" data-reveal="photo" style="--i:1">
         <a class="kit-photo" href="assets/img/photos/kit-laid-out.jpg?v=20261115c" data-gallery data-index="0">
-          <img src="assets/img/photos/kit-laid-out-1000.jpg?v=20261115c" srcset="assets/img/photos/kit-laid-out-1000.jpg?v=20261115c 1000w, assets/img/photos/kit-laid-out.jpg?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 680px" width="1600" height="1200" alt="Every piece of the plant cell kit laid out: the green cell wall, the white cell membrane, the yellow cytoplasm tray, and the organelles beside them." loading="lazy" decoding="async">
+          <picture><source type="image/avif" srcset="assets/img/photos/kit-laid-out-crop-800.avif?v=20261201c 800w, assets/img/photos/kit-laid-out-crop.avif?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px"><source type="image/webp" srcset="assets/img/photos/kit-laid-out-crop-800.webp?v=20261201c 800w, assets/img/photos/kit-laid-out-crop.webp?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px"><img src="assets/img/photos/kit-laid-out-crop-800.jpg?v=20261201c" srcset="assets/img/photos/kit-laid-out-crop-800.jpg?v=20261201c 800w, assets/img/photos/kit-laid-out-crop.jpg?v=20261201c 1196w" sizes="(max-width:960px) 92vw, 680px" width="1196" height="1040" alt="Every piece of the plant cell kit laid out: the green cell wall, the white cell membrane, the yellow cytoplasm tray, and the organelles beside them." loading="lazy" decoding="async"></picture>
           <span class="kit-photo-cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>See all 8 photos</span>
         </a>
       </figure>
@@ -628,7 +645,7 @@
   // Page behavior that works with or without the 3D model.
   (function () {
     var d = document.documentElement, stage = document.getElementById('stage'), top = document.getElementById('top');
-    var ticking = false;
+    var ticking = false, lastP = '';
     var navLinks = [].slice.call(top.querySelectorAll('nav a'));
     var why = document.getElementById('why');
     function onScroll() {
@@ -637,7 +654,9 @@
         ticking = false;
         var r = stage.getBoundingClientRect(), vh = window.innerHeight;
         var p = Math.min(1, Math.max(0, (-r.top - vh * 0.15) / (vh * 1.1)));
-        stage.style.setProperty('--p', p.toFixed(3));
+        // only when it changes: below the stage this stays at 1, and the stage is not restyled again
+        var ps = p.toFixed(3);
+        if (ps !== lastP) { lastP = ps; stage.style.setProperty('--p', ps); }
         stage.dataset.phase = p < 0.45 ? 'a' : 'b';
         top.classList.toggle('solid', r.bottom < 68);
         // the header underlines "About" while "Why I built it" is in the middle of the screen, else "The kit"
@@ -721,12 +740,21 @@
 
     // Load the 3D model only on capable devices, after the page is already usable.
     if (d.classList.contains('want-3d')) {
-      var go = function () { var s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/cell-viewer.js?v=20261122a'; document.head.appendChild(s); };
+      var go = function () {
+        // Fetch the model file alongside the viewer code instead of after it. The address must match
+        // the one the viewer asks for (ASSET_VERSION in src/cell-viewer.js), or it is downloaded twice.
+        var m = document.createElement('link');
+        if (m.relList && m.relList.supports && m.relList.supports('preload')) {
+          m.rel = 'preload'; m.as = 'fetch'; m.crossOrigin = 'anonymous'; m.href = 'assets/model/plant-cell.glb?v=20261115b';
+          document.head.appendChild(m);
+        }
+        var s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/cell-viewer.js?v=20261122a'; document.head.appendChild(s);
+      };
       if (document.readyState === 'complete') go(); else window.addEventListener('load', function () { (window.requestIdleCallback || setTimeout)(go, { timeout: 1200 }); });
     }
   })();
 </script>
 <script src="assets/js/site.js?v=20261117c" defer></script>
-<script src="assets/js/gallery.js?v=20261117b" defer></script>
+<script src="assets/js/gallery.js?v=20261201m" defer></script>
 </body>
 </html>

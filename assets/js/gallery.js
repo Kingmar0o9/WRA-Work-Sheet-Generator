@@ -27,7 +27,8 @@
     '.g-top{flex:none;display:flex;align-items:center;gap:12px;padding:12px clamp(12px,3vw,28px)}' +
     '.g-title{font-weight:800;letter-spacing:-.02em;font-size:1.05rem}' +
     '.g-count{font-weight:700;font-size:.9rem;opacity:.85;font-variant-numeric:tabular-nums}' +
-    '.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:2px solid var(--stock,#F6F7F2);background:transparent;color:var(--stock,#F6F7F2);font:700 .92rem/1 var(--sans,system-ui,sans-serif);cursor:pointer}' +
+    '.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:2px solid var(--stock,#F6F7F2);background:transparent;color:var(--stock,#F6F7F2);font:700 .92rem/1 var(--sans,system-ui,sans-serif);cursor:pointer;transition:background-color .2s,color .2s,transform .15s cubic-bezier(.16,1,.3,1)}' +
+    '.g-btn:active{transform:scale(.96)}' +
     '.g-btn:hover{background:var(--stock,#F6F7F2);color:var(--ink,#13261C)}' +
     '.g-btn:focus-visible,.g-thumb:focus-visible{outline:3px solid var(--sun,#F6C343);outline-offset:3px}' +
     '.g-btn svg{width:18px;height:18px}' +
@@ -36,16 +37,22 @@
     '.g-track{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0;padding:0;list-style:none;overscroll-behavior:contain}' +
     '.g-track::-webkit-scrollbar{display:none}' +
     '.g-track li{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:0 clamp(12px,7vw,96px)}' +
+    '.g-track picture{display:contents}.g-track source{display:none}' +
     '.g-track img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:16px;background:#dcdcdc}' +
     '.g-prev,.g-next{position:absolute;top:50%;transform:translateY(-50%);padding:0;width:52px;height:52px;background:var(--ink,#13261C)}' +
+    '.g-prev:active,.g-next:active{transform:translateY(-50%) scale(.96)}' +
     '.g-prev{left:clamp(8px,2vw,24px)}.g-next{right:clamp(8px,2vw,24px)}' +
     '.g-prev[disabled],.g-next[disabled]{opacity:.3;cursor:default;pointer-events:none}' +
     '.g-strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:12px clamp(12px,3vw,28px) calc(14px + env(safe-area-inset-bottom));scrollbar-width:thin;justify-content:safe center}' +
-    '.g-thumb{flex:none;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;opacity:.6;transition:opacity .2s}' +
+    '.g-thumb{flex:none;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;opacity:.6;transition:opacity .2s,border-color .2s,transform .15s cubic-bezier(.16,1,.3,1)}' +
+    '.g-thumb:active{transform:scale(.96)}' +
     '.g-thumb img{display:block;width:84px;height:63px;border-radius:8px;object-fit:cover}' +
     '.g-thumb:hover{opacity:1}' +
     '.g-thumb[aria-current="true"]{border-color:var(--sun,#F6C343);opacity:1}' +
     '@media (max-width:640px){.g-prev,.g-next{display:none}.g-track li{padding:0 10px}.g-thumb img{width:64px;height:48px}.g-title{display:none}}' +
+    // opening: the dark sheet fades in and the photo settles up to size, once. Closing is instant.
+    '@keyframes g-fade{from{opacity:0}}@keyframes g-zoom{from{opacity:0;transform:scale(.97)}}' +
+    '@media (prefers-reduced-motion:no-preference){.g-dlg.g-in{animation:g-fade .2s ease-out both}.g-dlg.g-in .g-stage{animation:g-zoom .36s cubic-bezier(.16,1,.3,1) both}}' +
     '@media (prefers-reduced-motion:reduce){.g-track{scroll-behavior:auto}}';
 
   var dlg, track, prevBtn, nextBtn, countEl, thumbs = [], current = 0, opener = null, pushed = false, built = false;
@@ -61,9 +68,13 @@
     for (var i = 0; i < PHOTOS.length; i++) {
       // Each photo comes in two sizes; the browser picks the smaller one when it fills the screen
       // (laptops, Chromebooks, slow phones), which is about half the download.
-      slides += '<li><img alt="' + PHOTOS[i].alt + '" data-src="' + BASE + PHOTOS[i].f + '-1000.jpg' + VER + '"' +
-        ' data-srcset="' + BASE + PHOTOS[i].f + '-1000.jpg' + VER + ' 1000w, ' + BASE + PHOTOS[i].f + '.jpg' + VER + ' 1600w"' +
-        ' sizes="min(100vw, calc((100vh - 150px) * 4 / 3))" width="1600" height="1200" decoding="async"></li>';
+      var big = BASE + PHOTOS[i].f, sizes = ' sizes="min(100vw, calc((100vh - 150px) * 4 / 3))"';
+      var set = function (ext) { return big + '-1000.' + ext + VER + ' 1000w, ' + big + '.' + ext + VER + ' 1600w'; };
+      // Newest format the browser can read: AVIF, then WebP, then the JPEG (each about a third smaller than the next).
+      slides += '<li><picture><source type="image/avif" data-srcset="' + set('avif') + '"' + sizes + '>' +
+        '<source type="image/webp" data-srcset="' + set('webp') + '"' + sizes + '>' +
+        '<img alt="' + PHOTOS[i].alt + '" data-src="' + big + '-1000.jpg' + VER + '" data-srcset="' + set('jpg') + '"' + sizes +
+        ' width="1600" height="1200" decoding="async"></picture></li>';
       strip += '<button type="button" class="g-thumb" data-i="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + PHOTOS.length + '"><img alt="" src="' + BASE + PHOTOS[i].f + '-thumb.jpg' + VER + '" width="320" height="240"></button>';
     }
     dlg.innerHTML =
@@ -105,10 +116,11 @@
   function load(i) {
     for (var k = i - 1; k <= i + 1; k++) {
       if (k < 0 || k >= PHOTOS.length) continue;
-      var img = track.children[k].firstChild;
+      var pic = track.children[k].firstChild, parts = pic.children, img = parts[parts.length - 1];
       if (img.getAttribute('data-src')) {
-        img.srcset = img.getAttribute('data-srcset'); img.src = img.getAttribute('data-src');
-        img.removeAttribute('data-srcset'); img.removeAttribute('data-src');
+        // the <source> lines first, so the browser chooses once, with every format on the table
+        for (var n = 0; n < parts.length; n++) { parts[n].srcset = parts[n].getAttribute('data-srcset'); parts[n].removeAttribute('data-srcset'); }
+        img.src = img.getAttribute('data-src'); img.removeAttribute('data-src');
       }
     }
   }
@@ -132,6 +144,7 @@
     if (!built) build();
     opener = trigger;
     document.documentElement.classList.add('g-lock');
+    dlg.classList.remove('g-in'); void dlg.offsetWidth; dlg.classList.add('g-in');
     dlg.showModal();
     try { history.pushState({ wraGallery: true }, ''); pushed = true; } catch (err) { pushed = false; }
     go(i, false);

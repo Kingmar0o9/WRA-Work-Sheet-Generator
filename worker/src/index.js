@@ -4,12 +4,15 @@
 //   ->  {"answer": "... [MS-LS1-2] ...", "sources": ["MS-LS1-2", ...], "focus": ["mitochondria"],
 //        "type": "science", "status": "ok"}
 // POST /purchase {"sets": 2, "school": "...", "email": "...", "agree": true}  ->  {"ok": true}
-// POST /auth/start, /auth/verify, /auth/school  ->  teacher sign-in (auth.js)
+// POST /auth/start, /auth/verify, /auth/school, /auth/session, /auth/options  ->  teacher sign-in (auth.js)
+// POST /admin/list, /admin/add, /admin/remove, /admin/schools, /admin/school-add, /admin/school-remove
+//      ->  Mark's admin page: who may sign in, and school codes (admin.js)
 // POST /feedback  ->  the survey at wrastem.com/feedback/ (feedback.js); GET /feedback/export reads the answers
 // GET  /health  ->  what is loaded
 //
 // Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").
-// /ask also needs a signed-in teacher ("Authorization: Bearer <token>" from /auth).
+// /ask answers a signed-in teacher ("Authorization: Bearer <token>" from /auth) without limit, and
+// anyone else 5 free questions (see "Free questions"); their answers carry "free_left".
 //
 // It is a teaching assistant for science teachers: it answers first, in plain words, then gives
 // the facts, then says where the idea is in the NGSS. It works from two sources:
@@ -30,7 +33,8 @@
 import data from '../../standards-ai/ngss.json';
 import sci from '../../standards-ai/science.json';
 import { sendThankYou, inboxes } from './thank-you.js';
-import { signIn, sessionOf, register, EMAIL } from './auth.js';
+import { signIn, sessionOf, EMAIL } from './auth.js';
+import { adminRequest } from './admin.js';
 import { saveFeedback, exportFeedback } from './feedback.js';
 import { createIndex, search, sourceText, codesIn, interpret, bandsIn, bandOf, tokens, smallTalk, createNotes, findNotes, noteText } from '../../standards-ai/search.js';
 
@@ -351,6 +355,36 @@ function visitor(request) {
   return groups.slice(0, 4).join(':').toLowerCase();
 }
 
+// ---- Free questions
+// Anyone may try Standards AI: a visitor who isn't signed in gets FREE_QUESTIONS answers, counted
+// per visitor (the same IP address or IPv6 block as the rate limits) in KV as "free:<visitor>",
+// for FREE_DAYS from their first question. After that, /ask answers 401 {error: 'signed_out',
+// free_left: 0} and the page asks them to sign in (teacher access comes with a kit).
+// KV is eventually consistent, so questions sent at the same moment from far-apart places can
+// each slip through; the per-minute limit above keeps that to a few. Without the store
+// (a test copy with no AUTH binding) there is nothing to count with, so nobody gets free questions.
+const FREE_QUESTIONS = 5; // not exported: a Worker may only export its handler
+const FREE_DAYS = 30;
+async function readFree(env, who) {
+  if (!env.AUTH) return null;
+  try {
+    const v = JSON.parse((await env.AUTH.get('free:' + who)) || 'null');
+    return v && v.until > Date.now() ? v : { n: 0, until: Date.now() + FREE_DAYS * 864e5 };
+  } catch { return { n: 0, until: Date.now() + FREE_DAYS * 864e5 }; }
+}
+async function freeLeft(env, who) {
+  const v = await readFree(env, who);
+  return v ? FREE_QUESTIONS - v.n : 0;
+}
+// Counts one question; returns how many are left after it, or -1 if there were none.
+async function useFree(env, who) {
+  const v = await readFree(env, who);
+  if (!v || v.n >= FREE_QUESTIONS) return -1;
+  v.n += 1;
+  await env.AUTH.put('free:' + who, JSON.stringify(v), { expiration: Math.floor(Math.max(v.until, Date.now() + 120e3) / 1000) });
+  return FREE_QUESTIONS - v.n;
+}
+
 // ---- Purchase requests (wrastem.com/purchase) ------------------------------------
 // The form's answers are emailed to the kit maker, who replies to the teacher directly.
 // The address they go to is a secret on this server (NOTIFY_TO), never in the code or on the
@@ -504,10 +538,9 @@ async function purchase(request, env) {
 
   const request_ = { sets, name, school, email, message };
   const from = sender(request), check = await checkSender(email, school, from);
-  // the address may now sign in to the teacher tools (auth.js). Signing in still needs the code sent
-  // to that inbox, so typing someone else's address here lets nobody in. Not for a request that looks
-  // fake (Mark can add it by hand). Saved before the thank-you, which says the teacher can sign in.
-  const registered = check.verdict !== 'check' && await register(env, email, { school, sets });
+  // A request does not let anyone sign in to the teacher tools: Mark adds the teacher on the admin
+  // page once the kit is confirmed. The email to him links there with the address filled in.
+  const addLink = `https://wrastem.com/admin/?add=${encodeURIComponent(email.toLowerCase())}&school=${encodeURIComponent(school)}`;
   // the teacher's thank-you email (thank-you.js); none for a request that looks fake, so nobody
   // can use the form to send email to someone else's address
   const thankYou = check.verdict === 'check' ? 'skipped_check' : await sendThankYou(env, email, { name, sets, school });
@@ -520,11 +553,12 @@ async function purchase(request, env) {
   const who = [['Verdict', VERDICTS[check.verdict]], ['Why', check.why], ['IP address', from.ip || 'unknown'], ['Location', where], ['Network', network]];
   if (from.map) who.push(['Map', from.map]);
   who.push(['Thank-you email', THANK_YOU[thankYou]]);
-  who.push(['Teacher sign-in', registered ? 'this email can now sign in to the teacher tools' : 'not added (add it by hand if the request is real; see worker/README.md)']);
+  who.push(['Teacher sign-in', `not on the sign-in list yet. Once the kit is confirmed, add them here: ${addLink}`]);
   const note = 'The location is a city-level guess from the IP address, not a street address, and it can be off by a town or more. An email address is only proven when its owner answers your reply. The sender ticked "I agree to the Privacy Policy" (wrastem.com/privacy) before sending.';
   const list = (r) => r.map(([k, v]) => `${k}: ${v}`).join('\n');
   const table = (r) => `<table cellpadding="6" style="border-collapse:collapse">${
-    r.map(([k, v]) => `<tr><th align="left" valign="top">${k}</th><td style="white-space:pre-wrap">${k === 'Map' ? `<a href="${esc(v)}">Open the map</a>` : esc(v)}</td></tr>`).join('')
+    r.map(([k, v]) => `<tr><th align="left" valign="top">${k}</th><td style="white-space:pre-wrap">${k === 'Map' ? `<a href="${esc(v)}">Open the map</a>`
+      : k === 'Teacher sign-in' ? `Not on the sign-in list yet. Once the kit is confirmed, <a href="${esc(addLink)}">add them on the admin page</a>.` : esc(v)}</td></tr>`).join('')
   }</table>`;
   const text = `A teacher requested the plant cell kit on wrastem.com.\n\n${list(rows)}\n\nReply to this email to answer them. They were told you'll get back to them as soon as possible.\n\nWho sent this\n\n${list(who)}\n\n${note}`;
   const html = `<p>A teacher requested the plant cell kit on wrastem.com.</p>${table(rows)}<p>Reply to this email to answer them. They were told you'll get back to them as soon as possible.</p><h3>Who sent this</h3>${table(who)}<p>${esc(note)}</p>`;
@@ -558,10 +592,9 @@ async function purchase(request, env) {
     if (failed) status = failed === to.length ? 'email_failed' : `emailed_${to.length - failed}_of_${to.length}`;
   }
   const { tor, map, ...seen } = from;
-  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou, registered }));
-  // the page says "check your inbox" only when the thank-you really went out, and "you can sign in"
-  // only when the address was added
-  return json({ ok: true, ...(thankYou === 'sent' ? { confirmation: true } : {}), ...(registered ? { registered: true } : {}) });
+  console.log(JSON.stringify({ purchase: request_, from: seen, check, status, thank_you: thankYou }));
+  // the page says "check your inbox" only when the thank-you really went out
+  return json({ ok: true, ...(thankYou === 'sent' ? { confirmation: true } : {}) });
 }
 
 // Questions are cached for a week, so a repeated question costs no AI time.
@@ -587,7 +620,7 @@ const app = {
       return finish(type ? new Response(body, { status, headers: { 'Content-Type': type } }) : json(body, status), origin);
     }
     const path = request.method === 'POST' ? url.pathname : '';
-    if (path !== '/ask' && path !== '/purchase' && path !== '/feedback' && !path.startsWith('/auth/')) return json({ error: 'not_found' }, 404);
+    if (path !== '/ask' && path !== '/purchase' && path !== '/feedback' && !path.startsWith('/auth/') && !path.startsWith('/admin/')) return json({ error: 'not_found' }, 404);
     // only the site's own pages, and only JSON (a page on another site can't send that unasked)
     if (!origin) return json({ error: 'forbidden' }, 403);
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json({ error: 'json_only' }, 415);
@@ -603,6 +636,12 @@ const app = {
       const [reply, status] = await saveFeedback(env, read.body || {});
       return json(reply, status);
     }
+    if (path.startsWith('/admin/')) {
+      const read = await readJson(request, AUTH_MAX_BYTES);
+      if (read.tooBig) return json({ error: 'too_large' }, 413);
+      const [reply, status] = await adminRequest(path, read.body || {}, request, env, visitor(request));
+      return json(reply, status);
+    }
     if (path !== '/ask') {
       const read = await readJson(request, AUTH_MAX_BYTES);
       if (read.tooBig) return json({ error: 'too_large' }, 413);
@@ -611,8 +650,11 @@ const app = {
       if (setCookie) res.headers.set('Set-Cookie', setCookie);
       return res;
     }
-    // Standards AI is for signed-in teachers
-    if (!(await sessionOf(request, env))) return json({ error: 'signed_out' }, 401);
+    // Standards AI: unlimited for signed-in teachers, a few free questions for anyone else
+    // (`free` is how many free questions this visitor has left; null for a signed-in teacher)
+    const teacher = await sessionOf(request, env);
+    let free = teacher ? null : await freeLeft(env, visitor(request));
+    if (free !== null && free <= 0) return json({ error: 'signed_out', free_left: 0 }, 401);
 
     // a few questions a minute per visitor, so nobody can use up the day's free allowance
     if (env.LIMITER) {
@@ -630,11 +672,22 @@ const app = {
       .filter((t) => t.q);
     if (q.length < 2) return json({ error: 'empty' }, 400);
 
-    // "hi", "thanks", "who are you": a friendly reply, no AI needed
+    // `reply` adds the free questions left to every answer to a visitor who isn't signed in
+    // (never to the saved copy of an answer, which other people may get).
+    const reply = (out) => json(free === null ? out : { ...out, free_left: free });
+
+    // "hi", "thanks", "who are you": a friendly reply, no AI needed (and no free question used)
     const hello = smallTalk(q);
     if (hello) {
       console.log(JSON.stringify({ q, status: 'small_talk' }));
-      return json({ answer: hello, sources: [], interpreted: null, focus: [], type: 'chat', status: 'ok' });
+      return reply({ answer: hello, sources: [], interpreted: null, focus: [], type: 'chat', status: 'ok' });
+    }
+
+    // Every other question from a visitor who isn't signed in uses up one free question, here,
+    // before any work is done.
+    if (free !== null) {
+      free = await useFree(env, visitor(request));
+      if (free < 0) return json({ error: 'signed_out', free_left: 0 }, 401);
     }
 
     // "How is MS-LS1-2 assessed?" / "clarification for HS-LS1-5": answer straight from the text
@@ -644,7 +697,7 @@ const app = {
       const part = wantsBoundary ? pe.ab : pe.cs, label = wantsBoundary ? 'assessment boundary' : 'clarification statement';
       const answer = part ? `Here's the ${label} for ${pe.c}, word for word: "${part}" [${pe.c}]` : `${pe.c} doesn't have a ${label} [${pe.c}].`;
       console.log(JSON.stringify({ q, sources: [pe.c], status: 'direct' }));
-      return json({ answer, sources: [pe.c], interpreted: null, focus: [], type: 'science', status: 'ok' });
+      return reply({ answer, sources: [pe.c], interpreted: null, focus: [], type: 'science', status: 'ok' });
     }
 
     const cache = caches.default;
@@ -652,7 +705,7 @@ const app = {
     const cached = history.length ? null : await cache.match(key);
     if (cached) {
       console.log(JSON.stringify({ q, status: 'cached' }));
-      return new Response(cached.body, { headers: { 'Content-Type': 'application/json' } });
+      return reply(await cached.json());
     }
 
     // Route: a typed code goes straight to its standard; anything else is interpreted first.
@@ -738,7 +791,7 @@ const app = {
       // most often the free daily allowance is used up; the page falls back to search results
       status = 'ai_unavailable';
       console.log(JSON.stringify({ q, type, interpreted, sources, status, error: String(err).slice(0, 200) }));
-      return json({ answer: null, sources, interpreted, focus, type, status });
+      return reply({ answer: null, sources, interpreted, focus, type, status });
     }
 
     const checked = checkAnswer(answer, texts);
@@ -746,9 +799,9 @@ const app = {
     if (!checked.text) { answer = null; status = 'unsupported'; } else answer = checked.text;
 
     console.log(JSON.stringify({ q, type, mode, interpreted, sources, notes: found.map((n) => n.t), status }));
-    const res = json({ answer, sources, interpreted, focus, type, mode, status });
-    if (status === 'ok' && !history.length) ctx.waitUntil(cache.put(key, new Response(res.clone().body, { headers: { 'Cache-Control': 'max-age=604800' } })));
-    return res;
+    const out = { answer, sources, interpreted, focus, type, mode, status };
+    if (status === 'ok' && !history.length) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=604800' } })));
+    return reply(out);
   },
 };
 

@@ -6,7 +6,8 @@
      answered in 3 seconds (or is down) and a saved copy exists, show the saved copy instead; the
      fresh page still lands in the cache for next time.
    - Files whose address has a version (?v=...): saved the first time and served from the device
-     after that. A new version has a new address, so nothing goes stale.
+     after that. A new version has a new address, so nothing goes stale. With no network, if that
+     exact version was never saved, any saved version of the same file is used instead.
    - Scripts and data without a version (for example standards-ai/search.js, ngss.json): handled
      like pages, so new code never runs next to an old copy of a file it depends on.
    - Other files on this site (fonts, pictures): served from the device right away, and refreshed
@@ -18,7 +19,7 @@
      come from the browser's own cache, so this costs no extra download.
 
    To ship a change to this file's rules, bump VERSION: old caches are deleted on the next visit. */
-var VERSION = '2026-11-17b';
+var VERSION = '2026-12-01m';
 var PAGES = 'wra-pages-' + VERSION;
 var FILES = 'wra-files-' + VERSION;
 var MAX_FILES = 120;
@@ -118,9 +119,17 @@ async function versioned(req) {
   var cache = await caches.open(FILES);
   var hit = await cache.match(req);
   if (hit) return hit;
-  var res = await fetch(req);
-  if (res.ok && res.type === 'basic') { await cache.put(req, res.clone()); trim(cache); }
-  return res;
+  try {
+    var res = await fetch(req);
+    if (res.ok && res.type === 'basic') { await cache.put(req, res.clone()); trim(cache); }
+    return res;
+  } catch (e) {
+    // Offline and this exact version was never saved: an older or newer copy of the same file
+    // beats a page with no styles or a missing picture.
+    var other = await cache.match(req, { ignoreSearch: true });
+    if (other) return other;
+    throw e;
+  }
 }
 
 async function fresh(event) {

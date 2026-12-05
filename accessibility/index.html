@@ -39,7 +39,7 @@
 ]}
 </script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
+<link rel="stylesheet" href="../assets/css/site.css?v=20261201m">
 <style>
 /* Accessibility page only. Shared tokens, header, footer, buttons and motion: assets/css/site.css */
 body{min-height:100vh;display:flex;flex-direction:column;line-height:1.6}
@@ -64,7 +64,8 @@ h1,h2,h3{line-height:1.02}
 .contents a[aria-current]{color:var(--ink);padding-left:6px}
 .contents a[aria-current]::after{transform:translateY(-50%) scale(1)}
 .policy{max-width:68ch;min-width:0}
-.short{border:2px solid var(--rule);border-radius:18px;padding:22px 24px;background:#fff}
+.short{border:2px solid var(--rule);border-radius:16px;padding:22px 24px;background:#fff}
+.short:focus{outline:0}
 .short h2{font-size:1.5rem}
 .short ul{margin:12px 0 0;padding-left:1.2em}
 .short li+li{margin-top:6px}
@@ -85,6 +86,16 @@ h1,h2,h3{line-height:1.02}
   .contents li{break-inside:avoid}
 }
 @media (max-width:560px){.contents ol{columns:1}}
+/* One column: the short version comes first, then the contents, then the full text. Older browsers
+   without display:contents keep the contents list on top, as before. */
+@supports (display:contents){@media (max-width:900px){
+  .policy-grid{row-gap:0}
+  .policy{display:contents}
+  .policy>*{order:2;max-width:68ch;min-width:0}
+  .policy>.short{order:0}
+  .side{order:1;margin-top:36px}
+}}
+@media (pointer:coarse){.contents a{padding-top:11px;padding-bottom:11px}}
 @media print{.side,.to-top{display:none}.policy-grid{display:block}.hero{background:none;color:var(--ink)}.hero .lede,.hero .meta{color:var(--ink)}.policy section{content-visibility:visible}}
 </style>
 </head>
@@ -106,7 +117,7 @@ h1,h2,h3{line-height:1.02}
   <div class="hero on-leaf" data-head-over>
     <div class="wrap" data-enter>
       <h1>Accessibility Statement</h1>
-      <p class="lede">WRA STEM Kits wants every teacher and student to be able to use this site. Here is what has been done, what doesn’t work well yet, and how to get help.</p>
+      <p class="lede">WRA STEM Kits wants every teacher and student to be able to use this site. This page lists what has been done, what doesn’t work well yet, and how to get help.</p>
       <p class="meta"><span>Last reviewed <b>November 17, 2026</b></span><span>10 sections</span></p>
     </div>
   </div>
@@ -115,7 +126,7 @@ h1,h2,h3{line-height:1.02}
       <nav class="contents" aria-labelledby="contents-h">
       <h2 id="contents-h">Contents</h2>
       <ol data-spy>
-        <li><a href="#s1">Our commitment</a></li>
+        <li><a href="#s1">What this covers</a></li>
         <li><a href="#s2">The standard we aim for</a></li>
         <li><a href="#s3">What has been done</a></li>
         <li><a href="#s4">Known limitations</a></li>
@@ -128,8 +139,8 @@ h1,h2,h3{line-height:1.02}
       </ol>
     </nav>
     </aside>
-    <article class="policy" id="statement">
-      <div class="short">
+    <article class="policy">
+      <div class="short" id="statement" tabindex="-1">
       <h2>The short version</h2>
       <ul>
         <li>The goal is for wrastem.com to meet the Web Content Accessibility Guidelines (WCAG) 2.1, Level AA.</li>
@@ -140,10 +151,10 @@ h1,h2,h3{line-height:1.02}
     </div>
 
     <section id="s1">
-      <h2>1. Our commitment</h2>
+      <h2>1. What this covers</h2>
       <p class="date">Last reviewed: November 17, 2026</p>
-      <p>WRA STEM Kits, a student Compass project at Western Reserve Academy, is committed to making the website at wrastem.com and its subdomains, including ai.wrastem.com (together, the “Site”), usable by as many people as possible, including people with disabilities. This applies to the home page, the Plant Cell Worksheet Generator, Standards AI, the Request kits form and the Site’s other pages.</p>
-      <p>This is a small project run by a student. We do not have a dedicated accessibility team, but we treat accessibility problems as bugs to be fixed, not as optional extras.</p>
+      <p>WRA STEM Kits, a student Compass project at Western Reserve Academy, aims to make the website at wrastem.com and its subdomains, including ai.wrastem.com (together, the “Site”), usable by as many people as possible, including people with disabilities. This applies to the home page, the Plant Cell Worksheet Generator, Standards AI, the Request kits form and the Site’s other pages.</p>
+      <p>This is a small project run by a student. There is no accessibility team, so we treat accessibility problems like any other bug: something to fix.</p>
     </section>
 
     <section id="s2">
@@ -154,7 +165,7 @@ h1,h2,h3{line-height:1.02}
 
     <section id="s3">
       <h2>3. What has been done</h2>
-      <p>The Site was built with accessibility in mind. Among other things:</p>
+      <p>What is in place so far:</p>
       <ul>
         <li>Pages use real headings, lists, landmarks (header, navigation, main content, footer) and a declared language, so screen readers and other tools can move through them.</li>
         <li>Everything that can be clicked can also be reached and used with a keyboard, and the item that has keyboard focus is shown with a clear outline.</li>
@@ -195,7 +206,7 @@ h1,h2,h3{line-height:1.02}
 
     <section id="s7">
       <h2>7. Report a problem</h2>
-      <p>We welcome your feedback. If you find something on the Site that is hard or impossible to use, or you need content in another format, please tell us using the message box on the <a href="../purchase/">Request kits form</a>, or by replying to any email you have received from us. You don’t have to request any kits to send a message: leave the number of sets at 1 and explain in the message that you are reporting an accessibility problem.</p>
+      <p>If you find something on the Site that is hard or impossible to use, or you need content in another format, please tell us using the message box on the <a href="../purchase/">Request kits form</a>, or by replying to any email you have received from us. You don’t have to request any kits to send a message: leave the number of sets at 1 and explain in the message that you are reporting an accessibility problem.</p>
       <p>It helps if you tell us which page you were on, what you were trying to do, and which browser and assistive technology (if any) you were using. We aim to reply within five school days, and we will tell you what we plan to do about it.</p>
       <p>If you can’t use the Request kits form, any message you send us about it through Western Reserve Academy will be passed on.</p>
     </section>

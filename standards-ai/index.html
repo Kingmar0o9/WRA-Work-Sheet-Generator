@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-free="wra-free-ai 5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
@@ -8,7 +8,7 @@
      harmful ever got into the page, the browser would refuse to run it or send anything elsewhere. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ai.wrastem.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'">
 <title>Standards AI · WRA STEM Kits</title>
-<meta name="description" content="Standards AI from WRA STEM Kits, a friendly teaching assistant for science teachers: clear answers first, then the facts, plus the exact spot in the NGSS. Ask what something is, how to explain it to students, or for help planning a lesson.">
+<meta name="description" content="Standards AI from WRA STEM Kits is a teaching assistant for science teachers. It answers in plain words first, then shows the exact spot in the NGSS. Ask what something is, how to explain it to students, or for help planning a lesson.">
 <meta name="theme-color" content="#124A2B">
 <meta name="application-name" content="WRA STEM Kits">
 <meta name="apple-mobile-web-app-title" content="WRA STEM Kits">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="WRA STEM Kits">
 <meta property="og:url" content="https://wrastem.com/standards-ai/">
 <meta property="og:title" content="Standards AI · WRA STEM Kits">
-<meta property="og:description" content="A friendly teaching assistant for science teachers: clear answers first, then the facts, plus the exact spot in the NGSS. Ask what something is, how to explain it to students, or for help planning a lesson.">
+<meta property="og:description" content="A teaching assistant for science teachers. It answers in plain words first, then shows the exact spot in the NGSS. Ask what something is, how to explain it to students, or for help planning a lesson.">
 <meta property="og:image" content="https://wrastem.com/assets/img/social-card.jpg?v=20261115b">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -42,10 +42,11 @@
 </script>
 <!-- Where the AI server lives. If it can't be reached, the chat still shows the matching standards. -->
 <meta name="standards-ai-endpoint" content="https://ai.wrastem.com/ask">
-<!-- Standards AI is for signed-in teachers: this marks the page teacher-in, teacher-out or teacher-check before it is drawn. -->
-<script src="../assets/js/teacher.js?v=20261201a"></script>
+<!-- Standards AI is unlimited for signed-in teachers; other visitors get 5 free questions (data-free above).
+     This marks the page teacher-in, teacher-out or teacher-check, and free-done, before it is drawn. -->
+<script src="../assets/js/teacher.js?v=20261201p"></script>
 <link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/site.css?v=20261117a">
+<link rel="stylesheet" href="../assets/css/site.css?v=20261201m">
 <style>
 @font-face{font-family:"Bricolage";src:url(../assets/fonts/bricolage-wght.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{
@@ -68,7 +69,7 @@ p{margin:0}
 .site-head{flex:none}
 .site-head .wrap{max-width:var(--max);padding:0 clamp(16px,4vw,56px)}
 .site-head .title{font-weight:800;letter-spacing:-.02em;opacity:.95;padding-left:14px;border-left:2px solid rgba(246,247,242,.35);line-height:1.2;white-space:nowrap}
-.pill{min-height:36px;padding:0 14px;border-radius:999px;border:2px solid var(--on-leaf);background:transparent;color:var(--on-leaf);font:700 .82rem var(--sans);cursor:pointer;transition:background-color .2s,color .2s,transform .15s var(--ease);text-decoration:none;display:inline-flex;align-items:center}
+.pill{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--on-leaf);background:transparent;color:var(--on-leaf);font:700 .82rem var(--sans);cursor:pointer;transition:background-color .2s,color .2s,transform .15s var(--ease);text-decoration:none;display:inline-flex;align-items:center}
 .pill:hover{background:var(--on-leaf);color:var(--ink)}
 .pill[aria-pressed="false"]{border-color:var(--sun);color:var(--sun)}
 .pill[aria-pressed="false"]:hover{background:var(--sun);color:var(--ink)}
@@ -84,10 +85,12 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .intro .for{margin-top:8px;font-weight:700;color:var(--leaf)}
 .intro .lede{margin-top:12px;color:var(--ink-2);max-width:56ch}
 .starters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
-.starters button{text-align:left;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 .95rem/1.35 var(--sans);cursor:pointer}
+.starters button{text-align:left;min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 .95rem/1.35 var(--sans);cursor:pointer;transition:border-color .2s,transform .15s var(--ease)}
 .starters button:hover{border-color:var(--ink)}
+.starters button:active{transform:scale(.98)}
 .intro .meta{margin-top:16px;font-size:.82rem;color:var(--ink-2)}
-@media (max-width:560px){.starters{grid-template-columns:1fr}}
+/* phones: the heading starts close under the header so the first question to try is on the first screen */
+@media (max-width:560px){.starters{grid-template-columns:1fr;gap:8px;margin-top:18px}main{padding-top:8px}.intro{padding-top:20px}.intro h1{font-size:clamp(2rem,9.4vw,2.4rem)}}
 
 .turn{margin:18px 0;scroll-margin-top:12px}
 .me{display:flex;justify-content:flex-end}
@@ -117,6 +120,7 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .find-btn .lbl{display:block;font-weight:800;font-size:.95rem;line-height:1.2}
 .find-btn .sub{display:block;font-size:.8rem;color:var(--ink-2);line-height:1.3;margin-top:2px}
 .find-btn .chev{flex:none;margin-left:auto;width:18px;height:18px;transition:transform .2s}
+.find-btn{transition:background-color .2s}
 .find-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .find:has(.find-btn:hover){border-color:var(--ink)}
 .spot{border-top:1px solid var(--line);padding:4px 16px 14px}
@@ -124,15 +128,15 @@ main{flex:1 0 auto;padding:22px 0 12px}
 .spot-pe+.spot-pe{border-top:1px dashed var(--line)}
 .spot-head{font-size:.82rem;color:var(--ink-2)}
 .spot-head b{color:var(--ink);font-size:.95rem;margin-right:4px}
-.spot-where{margin-top:10px;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--leaf)}
-.spot blockquote{margin:4px 0 0;padding:8px 12px;border-left:4px solid var(--sun);background:var(--stock);border-radius:0 10px 10px 0;font-size:.95rem;line-height:1.5}
+.spot-where{margin-top:10px;font-size:.85rem;font-weight:700;letter-spacing:.01em;line-height:1.2;color:var(--leaf)}
+.spot blockquote{margin:6px 0 0;padding:10px 14px;background:var(--stock);border-radius:10px;font-size:.95rem;line-height:1.5}
 .spot mark{background:rgba(246,195,67,.55);color:inherit;padding:0 2px;border-radius:3px;font-weight:700}
 .spot .none{margin-top:8px;font-size:.85rem;color:var(--ink-2)}
 .spot details{margin-top:10px;font-size:.9rem}
 .spot summary{cursor:pointer;font-weight:700;color:var(--ink-2)}
 .spot .official{display:inline-block;margin-top:10px;font-size:.85rem;font-weight:700}
 .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
-.chips button{min-height:38px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 .86rem/1.25 var(--sans);cursor:pointer;text-align:left}
+.chips button{min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 .86rem/1.25 var(--sans);cursor:pointer;text-align:left}
 .chips button:hover{border-color:var(--ink);background:#fff}
 .pe{padding:12px 0}
 .pe h3{margin:0;font-size:1rem;font-weight:800}
@@ -144,34 +148,42 @@ main{flex:1 0 auto;padding:22px 0 12px}
 
 /* composer */
 .composer{position:sticky;bottom:0;flex:none;background:linear-gradient(rgba(246,247,242,0),var(--stock) 26%);padding:14px 0 calc(12px + env(safe-area-inset-bottom))}
-form{display:flex;gap:8px;align-items:flex-end;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px -18px rgba(19,38,28,.45)}
+form{display:flex;gap:8px;align-items:flex-end;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:6px 6px 6px 16px}
 form label{position:absolute;left:-9999px}
 #q{flex:1;min-height:44px;max-height:30vh;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:500 1rem/1.5 var(--sans);padding:10px 0}
-#q::placeholder{color:#6a7a70}
+#q::placeholder{color:#6a7a70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
-.send{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--leaf);color:var(--on-leaf);font:800 .95rem var(--sans);cursor:pointer}
+.send{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--leaf);color:var(--on-leaf);font:800 .95rem var(--sans);cursor:pointer;transition:background-color .2s,transform .15s var(--ease)}
+.send:hover{background:var(--leaf-deep)}
+.send:active{transform:scale(.96)}
 .send:disabled{opacity:.5;cursor:progress}
 .fine{margin-top:8px;font-size:.75rem;color:var(--ink-2);text-align:center}
 .fine a{font-weight:700}
 
-/* signed out: the sign-in prompt instead of the chat (assets/js/teacher.js sets the class) */
-.gate{display:none}
-.teacher-out .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
-.teacher-out #chat,.teacher-out .composer,.teacher-out .site-tools,.teacher-out .sign-out,
+/* Signed out: the chat, with the free questions left above the question box. Once they are
+   used (free-done), the sign-in prompt instead of the chat. assets/js/teacher.js sets the classes. */
+.gate,.free{display:none}
+.teacher-out.free-done .gate{display:block;padding-top:clamp(24px,6vh,64px);padding-bottom:clamp(32px,6vh,72px)}
+.teacher-out .free{display:block;margin:0 0 8px;font-size:.85rem;color:var(--ink-2);text-align:center}
+.free a{font-weight:700;color:var(--ink)}
+.teacher-out .sign-out,
+.teacher-out.free-done #chat,.teacher-out.free-done .composer,.teacher-out.free-done .site-tools,
 .teacher-check #chat,.teacher-check .composer,.teacher-check .site-tools,.teacher-check .sign-out{display:none}
-.teacher-out .site-head.has-tools .menu,.teacher-check .site-head.has-tools .menu{margin-left:auto}
+.teacher-out.free-done .site-head.has-tools .menu,.teacher-check .site-head.has-tools .menu{margin-left:auto}
+.gate h1:focus{outline:none}
 .gate h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.035em;line-height:1;margin:0;max-width:12ch}
 .gate .lede{margin-top:14px;color:var(--ink-2);max-width:44ch}
-.gate .go{margin-top:24px}
+.gate .go{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
 .gate .meta{margin-top:16px;font-size:.88rem;color:var(--ink-2)}
 @media (max-width:800px){.site-tools .sign-out{display:none}}
-/* the Sign out pill needs room: the header title (the same words as the current link) gives way, and
-   below 1240px (not 1100px) the links fold into the Menu, which has its own Sign out link */
-.teacher-in .site-head .title{display:none}
+/* the chat's own buttons need room: the header title (the same words as the current link) gives way,
+   and below 1240px (not 1100px) the links fold into the Menu, which has its own Sign out link */
+.teacher-in .site-head .title,.teacher-out:not(.free-done) .site-head .title{display:none}
 @media (max-width:1240px){
-  .teacher-in .site-head.has-tools .site-nav,.teacher-in .site-head.has-tools .cta{display:none}
-  .teacher-in .site-head.has-tools .menu{display:block;margin-left:0}
-  .teacher-in .site-head.has-tools .site-tools{margin-left:auto}
+  .teacher-in .site-head.has-tools .site-nav,.teacher-in .site-head.has-tools .cta,
+  .teacher-out:not(.free-done) .site-head.has-tools .site-nav,.teacher-out:not(.free-done) .site-head.has-tools .cta{display:none}
+  .teacher-in .site-head.has-tools .menu,.teacher-out:not(.free-done) .site-head.has-tools .menu{display:block;margin-left:0}
+  .teacher-in .site-head.has-tools .site-tools,.teacher-out:not(.free-done) .site-head.has-tools .site-tools{margin-left:auto}
 }
 
 .foot{flex:none;border-top:1px solid var(--line);padding:16px 0 22px;font-size:.78rem;color:var(--ink-2)}
@@ -200,9 +212,9 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 
 <main>
   <section class="wrap gate" aria-labelledby="gate-h">
-    <h1 id="gate-h">Sign in to use Standards AI.</h1>
-    <p class="lede">Standards AI is for teachers. Sign in with the email you used to request your kit: no password, just a 6-digit code.</p>
-    <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <h1 id="gate-h" tabindex="-1">Sign in to keep asking.</h1>
+    <p class="lede">You’ve used your 5 free questions. Once your kit is confirmed, sign in to ask as many as you like. No password, just a 6-digit code sent to your email.</p>
+    <p class="go"><a class="btn btn-ink" href="../sign-in/?next=standards-ai">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-ghost" href="../purchase/">Request kits to get teacher access</a></p>
     <p class="meta">Have a school code from Mark? You can sign in with that too. You’ll stay signed in on this browser.</p>
   </section>
   <div class="wrap" id="chat" aria-live="polite">
@@ -223,6 +235,7 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 
 <div class="composer">
   <div class="wrap">
+    <p class="free" id="free"><span id="free-n">5 free questions</span> left · <a href="../sign-in/?next=standards-ai">Sign in</a> for unlimited</p>
     <form id="ask-form" autocomplete="off">
       <label for="q">Your question</label>
       <textarea id="q" rows="1" maxlength="300" placeholder="Ask anything, or say “I don’t get it”…" required></textarea>
@@ -241,6 +254,6 @@ form:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 </footer>
 
 <script src="../assets/js/site.js?v=20261117c" defer></script>
-<script type="module" src="app.js?v=20261201a"></script>
+<script type="module" src="app.js?v=20261201c"></script>
 </body>
 </html>

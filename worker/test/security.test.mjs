@@ -41,13 +41,23 @@ globalThis.fetch = async (input, init = {}) => {
 };
 // Workers KV (the sign-in code store), kept in memory
 function kv() {
-  const m = new Map();
+  const m = new Map(), meta = new Map();
   return {
-    m,
+    m, meta,
     async get(k, o) { const v = m.get(k); return v === undefined ? null : o && o.type === 'json' ? JSON.parse(v) : v; },
-    async put(k, v, o) { assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more'); m.set(k, v); },
-    async delete(k) { m.delete(k); },
-    async list({ prefix = '' } = {}) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; },
+    async put(k, v, o) {
+      assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more');
+      if (o && o.metadata) assert.ok(JSON.stringify(o.metadata).length <= 1024, 'KV metadata is 1024 bytes at most');
+      m.set(k, v); if (o && o.metadata) meta.set(k, o.metadata); else meta.delete(k);
+    },
+    async delete(k) { m.delete(k); meta.delete(k); },
+    // keys in order, `limit` at a time; the cursor is where the next page starts
+    async list({ prefix = '', limit = 1000, cursor } = {}) {
+      const names = [...m.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const from = cursor ? Number(cursor) : 0, page = names.slice(from, from + limit);
+      const done = from + limit >= names.length;
+      return { keys: page.map((name) => ({ name, ...(meta.has(name) ? { metadata: meta.get(name) } : {}) })), list_complete: done, ...(done ? {} : { cursor: String(from + limit) }) };
+    },
   };
 }
 // a session token made the way the server makes one, so tests can make expired or forged ones
@@ -232,7 +242,7 @@ test('a good kit request is emailed once, with nothing dangerous in it', async (
   const env = makeEnv();
   const res = await call(env, '/purchase', { body: { ...goodRequest, name: 'Ada "<b>" Lovelace <evil@x.io>,', message: '<script>alert(1)</script>\r\nBcc: evil@x.io' } });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, registered: true });
+  assert.deepEqual(await res.json(), { ok: true });
   assert.equal(env.sent.length, 1);
   const m = env.sent[0];
   assert.equal(m.to, 'owner@example.org');
@@ -249,7 +259,7 @@ test('a second inbox (NOTIFY_ALSO, or a list in NOTIFY_TO) gets its own copy of 
   for (const setup of setups) {
     const env = makeEnv(setup), list = JSON.stringify(setup);
     const res = await call(env, '/purchase', { body: goodRequest });
-    assert.deepEqual(await res.json(), { ok: true, registered: true }, list);
+    assert.deepEqual(await res.json(), { ok: true }, list);
     assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org', 'helper@example.org'], list);
     for (const m of env.sent) {
       assert.equal(m.replyTo.email, 'ada@school.org');
@@ -266,7 +276,7 @@ test('when one of two inboxes cannot be emailed, the other still gets the reques
   console.log = (l) => lines.push(l);
   let res;
   try { res = await call(env, '/purchase', { body: goodRequest }); } finally { console.log = realLog; }
-  assert.deepEqual(await res.json(), { ok: true, registered: true });
+  assert.deepEqual(await res.json(), { ok: true });
   assert.deepEqual(env.sent.map((m) => m.to), ['owner@example.org']);
   const logs = lines.map((l) => JSON.parse(l));
   assert.match(logs.find((l) => l.purchase_email_error).purchase_email_error, /inbox 2 of 2.*E_RECIPIENT_NOT_ALLOWED/);
@@ -454,7 +464,7 @@ async function thankYouCall(over = {}, envOver = {}, status = 200) {
 
 test('with a Resend key, the teacher gets one thank-you email and the page is told', async () => {
   const { env, reply, mails } = await thankYouCall();
-  assert.deepEqual(reply, { ok: true, confirmation: true, registered: true });
+  assert.deepEqual(reply, { ok: true, confirmation: true });
   assert.equal(mails.length, 1);
   const m = mails[0];
   assert.equal(m.auth, 'Bearer test-key');
@@ -481,7 +491,7 @@ test('with two inboxes, the teacher\'s reply to the thank-you email reaches both
 
 test('without a Resend key nothing is sent to the teacher and the reply is unchanged', async () => {
   const { env, reply, mails } = await thankYouCall({}, { RESEND_API_KEY: undefined });
-  assert.deepEqual(reply, { ok: true, registered: true });
+  assert.deepEqual(reply, { ok: true });
   assert.equal(mails.length, 0);
   assert.equal(env.sent.length, 1);
   assert.match(env.sent[0].text, /Thank-you email: not sent: the server has no Resend key yet/);
@@ -512,7 +522,7 @@ test('no name means a plain "Hi,"; one set is "1 set"', async () => {
 test('when Resend fails or is out of emails, the request still goes through', async () => {
   for (const status of [429, 500, 'throw']) {
     const { env, reply, lines } = await thankYouCall({}, {}, status);
-    assert.deepEqual(reply, { ok: true, registered: true }, String(status));
+    assert.deepEqual(reply, { ok: true }, String(status));
     assert.equal(env.sent.length, 1, String(status));
     assert.match(env.sent[0].text, /Thank-you email: failed \(see the Logs\)/, String(status));
     assert.ok(lines.some((l) => /thank_you_error/.test(l)), String(status));
@@ -526,19 +536,80 @@ const startSignIn = (env, email, opts = {}) => quiet(() => call(env, '/auth/star
 const verify = (env, email, code) => quiet(() => call(env, '/auth/verify', { body: { email, code } }));
 const lastCode = () => resend.sent.at(-1).text.match(/\b\d{6}\b/)[0];
 
-test('Standards AI answers only signed-in teachers', async () => {
+test('a bad or expired sign-in is treated as not signed in: it uses free questions', async () => {
   const forged = TOKEN.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
   for (const token of [null, 'nonsense', forged, mint({ who: 'a@wra.net', exp: Date.now() - 1 }), mint({ who: 'a@wra.net', exp: Date.now() + 864e5 }, 'another-secret')]) {
     const env = makeEnv();
     const res = await call(env, '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    assert.equal(res.status, 401, String(token));
-    assert.deepEqual(await res.json(), { error: 'signed_out' });
-    assert.equal(env.asked.length, 0);
+    assert.equal(res.status, 200, String(token));
+    assert.equal((await res.json()).free_left, 4, String(token));
   }
   const ok = await call(makeEnv(), '/ask', { body: { q: 'What are mitochondria?' } });
   assert.equal(ok.status, 200);
   const pre = await call(makeEnv(), '/ask', { method: 'OPTIONS' });
   assert.match(pre.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+});
+
+test('a visitor who is not signed in gets 5 free questions, then is asked to sign in', async () => {
+  const env = makeEnv();
+  const ask = (q, opts = {}) => call(env, '/ask', { body: { q }, signedIn: false, ...opts });
+  const left = [];
+  for (let i = 0; i < 5; i++) {
+    const res = await ask(`What are mitochondria? ${i}`);
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.ok(out.answer);
+    left.push(out.free_left);
+  }
+  assert.deepEqual(left, [4, 3, 2, 1, 0]);
+  assert.equal(env.asked.length, 5);
+  const sixth = await ask('What are chloroplasts?');
+  assert.equal(sixth.status, 401);
+  assert.deepEqual(await sixth.json(), { error: 'signed_out', free_left: 0 });
+  assert.equal(env.asked.length, 5, 'the sixth question uses no AI');
+  // a saved answer and small talk are refused too, once the free questions are used
+  assert.equal((await ask('What are mitochondria? 0')).status, 401);
+  assert.equal((await ask('hi')).status, 401);
+  // another visitor has their own 5
+  const other = await ask('What are mitochondria?', { headers: { 'cf-connecting-ip': '198.51.100.9' } });
+  assert.equal(other.status, 200);
+  assert.equal((await other.json()).free_left, 4);
+  // a signed-in teacher on the same network: no limit, and no free_left in the answer
+  for (let i = 0; i < 8; i++) {
+    const res = await call(env, '/ask', { body: { q: `What is osmosis? ${i}` } });
+    assert.equal(res.status, 200);
+    assert.equal('free_left' in (await res.json()), false);
+  }
+});
+
+test('free questions: counted per visitor for 30 days; small talk and bad questions are free', async () => {
+  const env = makeEnv();
+  const ask = (q, ip = '203.0.113.50') => call(env, '/ask', { body: { q }, signedIn: false, headers: { 'cf-connecting-ip': ip } });
+  const hi = await (await ask('hi')).json();
+  assert.equal(hi.free_left, 5, 'small talk uses no free question');
+  assert.equal((await ask('')).status, 400);
+  assert.equal((await (await ask('What are mitochondria?')).json()).free_left, 4);
+  // one IPv6 network block counts as one visitor
+  assert.equal((await (await ask('What are ribosomes?', '2001:db8:aa:bb::1')).json()).free_left, 4);
+  assert.equal((await (await ask('What is a cell wall?', '2001:db8:aa:bb::2')).json()).free_left, 3);
+  const saved = JSON.parse(env.AUTH.m.get('free:203.0.113.50'));
+  assert.equal(saved.n, 1);
+  assert.ok(saved.until > Date.now() + 29 * 864e5 && saved.until <= Date.now() + 30 * 864e5);
+  // a saved answer is never handed out with someone else's count
+  const again = await (await ask('What are mitochondria?', '198.51.100.20')).json();
+  assert.equal(again.free_left, 4);
+  for (const v of store.values()) assert.doesNotMatch(v, /free_left/, 'saved answers hold no count');
+  // after 30 days the count starts again
+  env.AUTH.m.set('free:203.0.113.50', JSON.stringify({ n: 5, until: Date.now() - 1 }));
+  assert.equal((await (await ask('What is a vacuole?')).json()).free_left, 4);
+});
+
+test('without the KV store there are no free questions, only signed-in answers', async () => {
+  const env = makeEnv({ AUTH: undefined });
+  const res = await call(env, '/ask', { body: { q: 'What are mitochondria?' }, signedIn: false });
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { error: 'signed_out', free_left: 0 });
+  assert.equal((await call(env, '/ask', { body: { q: 'What are mitochondria?' } })).status, 200);
 });
 
 test('a school email gets a code by email; the right code signs in once', async () => {
@@ -551,7 +622,7 @@ test('a school email gets a code by email; the right code signs in once', async 
   assert.deepEqual(resend.sent[0].to, ['ada@wra.net']);
   const code = lastCode();
   assert.match(resend.sent[0].subject, new RegExp(code));
-  assert.doesNotMatch(env.AUTH.m.get('code:ada@wra.net'), new RegExp(code), 'only a hash of the code is stored');
+  for (const [k, v] of env.AUTH.m) assert.doesNotMatch(k + v, new RegExp(code), 'only a hash of the code is stored');
   const good = await verify(env, 'ada@wra.net', code.slice(0, 3) + ' ' + code.slice(3));
   assert.equal(good.status, 200);
   const s = await good.json();
@@ -580,27 +651,29 @@ test('only registered teachers, allowed domains and listed addresses can ask for
   assert.equal(resend.sent.length, 5);
 });
 
-test('a kit request registers its email (lowercased), so that teacher can then sign in', async () => {
+test('a kit request does not let anyone sign in: the email to Mark links to the admin page instead', async () => {
   resend.sent = [];
-  const env = makeEnv({ RESEND_API_KEY: 'k' });
-  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'not registered yet');
-  const res = await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: ' Ada@School.org ' } }));
-  assert.equal((await res.json()).registered, true);
-  const saved = JSON.parse(env.AUTH.m.get('teacher:ada@school.org'));
-  assert.equal(saved.kit, 'Plant Cell Kit');
-  assert.equal(saved.school, 'Hudson Middle School');
-  assert.equal(saved.sets, 2);
-  assert.match(saved.date, /^\d{4}-\d\d-\d\d$/);
-  assert.match(env.sent[0].text, /Teacher sign-in: this email can now sign in/);
-  assert.equal((await startSignIn(env, 'ADA@school.org')).status, 200);
+  const env = makeEnv({ RESEND_API_KEY: 'k', TEACHER_DOMAINS: '' });
+  const res = await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: ' Ada@School.org ', school: 'St. Mary & Joseph' } }));
+  assert.deepEqual(await res.json(), { ok: true, confirmation: true }, 'no "registered" any more');
+  assert.deepEqual([...env.AUTH.m.keys()].filter((k) => k.startsWith('teacher:')), [], 'nobody added to the list');
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'so the requester cannot sign in yet');
+  const link = 'https://wrastem.com/admin/?add=ada%40school.org&school=St.%20Mary%20%26%20Joseph';
+  assert.ok(env.sent[0].text.includes(`Teacher sign-in: not on the sign-in list yet. Once the kit is confirmed, add them here: ${link}`));
+  assert.ok(env.sent[0].html.includes(`<a href="${link.replace(/&/g, '&amp;')}">add them on the admin page</a>`));
+  assert.doesNotMatch(env.sent[0].text, /can now sign in/);
 });
 
-test('a request marked "check this one", or caught by the hidden field, registers nobody', async () => {
-  const env = makeEnv();
-  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'someone@mailinator.com' } }));
-  await quiet(() => call(env, '/purchase', { body: { ...goodRequest, email: 'bot@school.org', website: 'spam' } }));
-  assert.deepEqual([...env.AUTH.m.keys()].filter((k) => k.startsWith('teacher:')), []);
-  assert.match(env.sent[0].text, /Teacher sign-in: not added/);
+test('every kit request still sends the teacher the thank-you email right away', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'k' });
+  const res = await quiet(() => call(env, '/purchase', { body: goodRequest }));
+  assert.equal((await res.json()).confirmation, true);
+  assert.equal(resend.sent.length, 1);
+  assert.deepEqual(resend.sent[0].to, ['ada@school.org']);
+  assert.equal(resend.sent[0].subject, 'Thank you for requesting a kit from WRA STEM Kits');
+  assert.match(resend.sent[0].text, /once your kit is confirmed/i, 'it says when sign-in opens');
+  assert.doesNotMatch(resend.sent[0].text + resend.sent[0].html, /while you wait/, 'and no longer promises the tools right away');
 });
 
 test('one visitor gets 10 "not registered" answers a day, then "slow down" for every email', async () => {
@@ -625,8 +698,10 @@ test('signing in sets an HttpOnly, Secure cookie that Standards AI accepts', asy
   const jar = set.split(';')[0];
   const ask = await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: `other=1; ${jar}` } });
   assert.equal(ask.status, 200);
+  assert.equal('free_left' in (await ask.json()), false, 'the cookie counts as signed in');
   const forged = jar.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
-  assert.equal((await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: forged } })).status, 401);
+  const anon = await call(makeEnv(), '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Cookie: forged } });
+  assert.equal((await anon.json()).free_left, 5, 'a forged cookie is not signed in');
 });
 
 test('each visit renews the session for 30 days; signing out clears the cookie', async () => {
@@ -677,15 +752,98 @@ test('wrong codes count down, and the fifth wrong try ends the code', async () =
   assert.deepEqual(await (await verify(env, 'ada@wra.net', code)).json(), { error: 'expired' });
 });
 
+test('asking twice in a row: the newest code works (and so does the first, until it is used)', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const first = lastCode();
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
+  const second = lastCode();
+  // KV is eventually consistent: the shared record may still be the first one when the second code is typed
+  const fresh = env.AUTH.m.get('code:ada@wra.net');
+  env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...JSON.parse(fresh), tries: 0 }));
+  assert.equal((await verify(env, 'ada@wra.net', second)).status, 200);
+  if (first !== second) assert.equal((await (await verify(env, 'ada@wra.net', second)).json()).error, 'expired', 'a used code is gone');
+});
+
+// the clock, moved forward for a test (Date.now is what the server reads)
+async function later(ms, fn) { const real = Date.now; Date.now = () => real() + ms; try { return await fn(); } finally { Date.now = real; } }
+
+test('one sign-in, one email: a repeat for the same address within a few seconds sends nothing more', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  // a double tap: both requests arrive together
+  const both = await Promise.all([startSignIn(env, 'ada@wra.net'), startSignIn(env, 'Ada@WRA.net')]);
+  assert.deepEqual(both.map((r) => r.status), [200, 200]);
+  for (const r of both) assert.deepEqual(await r.json(), { ok: true }, 'the repeat looks the same to the page');
+  assert.equal(resend.sent.length, 1, 'one email');
+  // the reply was lost on the way back, and the teacher pressed the button again
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 200);
+  assert.equal(resend.sent.length, 1, 'still one email');
+  // the code in the inbox works
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('signing out and straight back in gets a new code (a used code ends the repeat window)', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+  await startSignIn(env, 'ada@wra.net');
+  assert.equal(resend.sent.length, 2, 'a second email right away');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('the repeat window is short: "send a new code" half a minute later sends one, and both codes work', async () => {
+  resend.sent = []; resend.status = 200;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const first = lastCode();
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
+  assert.equal(resend.sent.length, 2);
+  const second = lastCode();
+  assert.equal((await later(31e3, () => verify(env, 'ada@wra.net', first))).status, 200, 'the first code still works');
+  if (first !== second) {
+    await later(32e3, () => startSignIn(env, 'bob@wra.net'));
+    assert.equal(resend.sent.length, 3, 'another address is never held back');
+  }
+});
+
+test('a failed code email does not hold back the next try', async () => {
+  resend.sent = []; resend.status = 500;
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 502);
+  resend.status = 200;
+  assert.equal((await startSignIn(env, 'ada@wra.net')).status, 200);
+  assert.equal(resend.sent.length, 2, 'the retry is really sent');
+  assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
+});
+
+test('a repeat never turns "not registered" into ok', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  const [a, b] = await Promise.all([startSignIn(env, 'nobody@gmail.com'), startSignIn(env, 'nobody@gmail.com')]);
+  assert.deepEqual([a.status, b.status], [403, 403]);
+  assert.equal(resend.sent.length, 0);
+});
+
+test('after five wrong tries no code for that email works, not even a newer-looking old one', async () => {
+  resend.sent = [];
+  const env = makeEnv({ RESEND_API_KEY: 'test-key' });
+  await startSignIn(env, 'ada@wra.net');
+  const code = lastCode(), wrong = code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) await verify(env, 'ada@wra.net', wrong);
+  assert.equal((await verify(env, 'ada@wra.net', code)).status, 400);
+});
+
 test('an old code stops working', async () => {
   resend.sent = [];
   const env = makeEnv({ RESEND_API_KEY: 'test-key' });
   await startSignIn(env, 'ada@wra.net');
-  const saved = JSON.parse(env.AUTH.m.get('code:ada@wra.net'));
-  env.AUTH.m.set('code:ada@wra.net', JSON.stringify({ ...saved, exp: Date.now() - 1 }));
+  for (const [k, v] of [...env.AUTH.m]) if (k.startsWith('code:ada@wra.net')) env.AUTH.m.set(k, JSON.stringify({ ...JSON.parse(v), exp: Date.now() - 1 }));
   assert.deepEqual(await (await verify(env, 'ada@wra.net', lastCode())).json(), { error: 'expired' });
   // a new code replaces the old one
-  await startSignIn(env, 'ada@wra.net');
+  await later(30e3, () => startSignIn(env, 'ada@wra.net'));
   assert.equal((await verify(env, 'ada@wra.net', lastCode())).status, 200);
 });
 
@@ -741,7 +899,283 @@ test('without its secret or code store, sign-in says it is not set up', async ()
     const res = await quiet(() => call(makeEnv(over), '/auth/start', { body: { email: 'ada@wra.net' } }));
     assert.equal(res.status, 503);
   }
-  assert.equal((await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } })).status, 401);
+  const ask = await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } });
+  assert.equal((await ask.json()).free_left, 5, 'no secret: nobody counts as signed in');
+});
+
+// ---- The admin page (admin.js): Mark's list of who may sign in
+const ADMIN = 'mark@example.org';
+const adminEnv = (over = {}) => makeEnv({ RESEND_API_KEY: 'test-key', ADMIN_EMAILS: `${ADMIN}, helper@wra.net`, TEACHER_DOMAINS: 'wra.net', ...over });
+// an admin's pass, made the way the server makes one
+function mintAdmin(payload, secret = 'test-secret') {
+  const body = b64u(JSON.stringify(payload));
+  return `${body}.${createHmac('sha256', secret).update('admin:' + body).digest('base64url')}`;
+}
+const adminCall = (env, path, body = {}, token, opts = {}) =>
+  quiet(() => call(env, path, { body, headers: token ? { Authorization: `Bearer ${token}` } : {}, ...opts }));
+async function adminSignIn(env, email = ADMIN) {
+  resend.sent = [];
+  const start = await quiet(() => call(env, '/auth/start', { body: { email, admin: true } }));
+  assert.equal(start.status, 200);
+  const res = await quiet(() => call(env, '/auth/verify', { body: { email, code: lastCode(), admin: true } }));
+  return res;
+}
+
+test('an admin signs in with an emailed code and gets an admin pass, not a cookie', async () => {
+  const env = adminEnv();
+  const res = await adminSignIn(env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Set-Cookie'), null, 'the admin pass is never a cookie');
+  const s = await res.json();
+  assert.match(s.admin_token, /^[\w-]+\.[\w-]+$/);
+  assert.equal(s.token, undefined, 'no teacher session from the admin page');
+  assert.ok(s.exp > Date.now() + 6 * 864e5 && s.exp < Date.now() + 8 * 864e5, 'about a week');
+  assert.equal((await adminCall(env, '/admin/list', {}, s.admin_token)).status, 200);
+  // an admin who is not on the teacher list may also sign in to the tools
+  resend.sent = [];
+  assert.equal((await startSignIn(env, ADMIN)).status, 200);
+});
+
+test('the admin sign-in turns away anyone else, without using up a teacher\'s code', async () => {
+  const env = adminEnv();
+  env.AUTH.m.set('teacher:ada@school.org', '{}');
+  const start = await quiet(() => call(env, '/auth/start', { body: { email: 'ada@school.org', admin: true } }));
+  assert.equal(start.status, 403);
+  assert.deepEqual(await start.json(), { error: 'not_registered' }, 'looks like any unknown email');
+  resend.sent = [];
+  await startSignIn(env, 'ada@school.org');
+  const code = lastCode();
+  const asAdmin = await quiet(() => call(env, '/auth/verify', { body: { email: 'ada@school.org', code, admin: true } }));
+  assert.equal(asAdmin.status, 403);
+  assert.deepEqual(await asAdmin.json(), { error: 'not_admin' });
+  assert.equal((await verify(env, 'ada@school.org', code)).status, 200, 'the code still works on the sign-in page');
+});
+
+test('admin endpoints refuse teacher sessions and forged, expired or old passes', async () => {
+  const env = adminEnv();
+  const teacher = mint({ who: 'ada@school.org', name: 'ada@school.org', exp: Date.now() + 864e5 });
+  const adminSession = mint({ who: ADMIN, name: ADMIN, exp: Date.now() + 864e5 }); // a teacher session for an admin's email
+  const good = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  const bad = [
+    [null, 401], ['nonsense', 401], [teacher, 401], [adminSession, 401],
+    [good.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), 401],
+    [mintAdmin({ who: ADMIN, admin: true, exp: Date.now() - 1 }), 401],
+    [mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 }, 'another-secret'), 401],
+    [mintAdmin({ who: ADMIN, exp: Date.now() + 864e5 }), 401],
+    [mintAdmin({ who: 'ada@school.org', admin: true, exp: Date.now() + 864e5 }), 403],
+  ];
+  for (const path of ['/admin/list', '/admin/add', '/admin/remove', '/admin/schools', '/admin/school-add', '/admin/school-remove']) {
+    for (const [token, status] of bad) {
+      const r = await adminCall(env, path, { email: 'eve@evil.com', name: 'Evil School', code: 'EVIL-CODE-1' }, token);
+      assert.equal(r.status, status, `${path} ${token}`);
+    }
+    // a teacher's cookie is no admin pass either
+    const jar = await adminCall(env, path, { email: 'eve@evil.com', name: 'Evil School', code: 'EVIL-CODE-1' }, null, { headers: { Cookie: `__Host-wra_teacher=${teacher}` } });
+    assert.equal(jar.status, 401, path);
+  }
+  assert.equal(env.AUTH.m.has('teacher:eve@evil.com'), false, 'nothing was added');
+  assert.equal([...env.AUTH.m.keys()].some((k) => k.startsWith('school:') || k.startsWith('flag:')), false, 'no school code was made');
+  // removed from ADMIN_EMAILS: the pass stops working at once
+  assert.equal((await adminCall(env, '/admin/list', {}, good)).status, 200);
+  env.ADMIN_EMAILS = 'helper@wra.net';
+  assert.deepEqual(await (await adminCall(env, '/admin/list', {}, good)).json(), { error: 'not_admin' });
+  // and an admin pass is no teacher session: /ask treats it as a visitor on free questions
+  const asked = await call(env, '/ask', { body: { q: 'hi' }, signedIn: false, headers: { Authorization: `Bearer ${good}` } });
+  assert.equal(typeof (await asked.json()).free_left, 'number', 'counted as a visitor, not a teacher');
+  assert.equal((await adminCall(env, '/auth/session', {}, good)).status, 401);
+});
+
+test('admin endpoints keep the site-only, JSON-only rules and their own rate limit', async () => {
+  const keys = [];
+  const env = adminEnv({ ADMIN_LIMITER: { async limit({ key }) { keys.push(key); return { success: keys.length < 2 }; } } });
+  const pass = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { type: 'text/plain' })).status, 415);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { headers: { Authorization: `Bearer ${pass}`, 'cf-connecting-ip': '203.0.113.5' } })).status, 200);
+  assert.equal((await adminCall(env, '/admin/list', {}, pass, { headers: { Authorization: `Bearer ${pass}`, 'cf-connecting-ip': '203.0.113.5' } })).status, 429);
+  assert.deepEqual(keys, ['admin:203.0.113.5', 'admin:203.0.113.5']);
+  assert.equal((await call(env, '/admin/list', { method: 'GET', headers: { Authorization: `Bearer ${pass}` } })).status, 404);
+});
+
+test('an admin adds, lists and removes teachers; a removed teacher is signed out on the next visit', async () => {
+  const env = adminEnv({ TEACHER_EMAILS: 'friend@gmail.com', SCHOOL_CODES: 'HUDSON-4821 = Hudson Middle School; MAPLE-1193 = Maple Elementary' });
+  const pass = (await (await adminSignIn(env)).json()).admin_token;
+  // one teacher from before the admin page (a kit request saved them, no metadata)
+  env.AUTH.m.set('teacher:old@school.org', JSON.stringify({ date: '2026-11-30', kit: 'Plant Cell Kit', school: 'Old School', sets: 3 }));
+
+  resend.sent = [];
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 403, 'not on the list yet');
+  const added = await adminCall(env, '/admin/add', { email: '  Ada@School.org ', school: ' Hudson\nMiddle ', note: 'Paid, 2 sets' }, pass);
+  assert.equal(added.status, 200);
+  const t = (await added.json()).teacher;
+  assert.deepEqual({ ...t, date: 'd' }, { email: 'ada@school.org', school: 'Hudson Middle', date: 'd', note: 'Paid, 2 sets', sets: null, how: 'added', by: ADMIN });
+  assert.equal((await startSignIn(env, 'ada@school.org')).status, 200, 'now the teacher can sign in');
+  const s = await (await verify(env, 'ada@school.org', lastCode())).json();
+
+  const listed = await (await adminCall(env, '/admin/list', {}, pass)).json();
+  assert.deepEqual(listed.teachers.map((x) => [x.email, x.how]), [['ada@school.org', 'added'], ['old@school.org', 'kit_request']]);
+  assert.equal(listed.teachers[1].school, 'Old School');
+  assert.equal(listed.cursor, null);
+  assert.deepEqual(listed.overrides.domains, ['wra.net']);
+  assert.deepEqual(listed.overrides.emails, ['friend@gmail.com']);
+  assert.deepEqual(listed.overrides.schools, ['Hudson Middle School', 'Maple Elementary']);
+  assert.doesNotMatch(JSON.stringify(listed), /HUDSON-?4821|MAPLE-?1193/i, 'school codes themselves are never sent');
+
+  for (const [email, status] of [['', 400], ['not-an-email', 400], ['a@b.c, d@e.fg', 400]]) {
+    assert.equal((await adminCall(env, '/admin/add', { email }, pass)).status, status, email);
+  }
+
+  const removed = await adminCall(env, '/admin/remove', { email: 'ADA@school.org' }, pass);
+  assert.deepEqual(await removed.json(), { ok: true, still: null });
+  assert.equal(env.AUTH.m.has('teacher:ada@school.org'), false);
+  const renew = await quiet(() => call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${s.token}` } }));
+  assert.equal(renew.status, 401, 'signed out on the next visit');
+  // removing someone an override still lets in says so
+  await adminCall(env, '/admin/add', { email: 'b@staff.wra.net' }, pass);
+  assert.deepEqual(await (await adminCall(env, '/admin/remove', { email: 'b@staff.wra.net' }, pass)).json(), { ok: true, still: 'domain' });
+  assert.deepEqual(await (await adminCall(env, '/admin/remove', { email: 'friend@gmail.com' }, pass)).json(), { ok: true, still: 'listed' });
+});
+
+test('a long list comes in pages', async () => {
+  const env = adminEnv();
+  const pass = mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+  for (let i = 0; i < 1003; i++) env.AUTH.m.set(`teacher:t${String(i).padStart(4, '0')}@school.org`, '{}');
+  env.AUTH.m.set('code:x@y.org', '{}'); // other keys in the store are not teachers
+  const first = await (await adminCall(env, '/admin/list', {}, pass)).json();
+  assert.equal(first.teachers.length, 1000);
+  assert.ok(first.cursor && first.overrides);
+  const second = await (await adminCall(env, '/admin/list', { cursor: first.cursor }, pass)).json();
+  assert.deepEqual(second.teachers.map((t) => t.email), ['t1000@school.org', 't1001@school.org', 't1002@school.org']);
+  assert.equal(second.cursor, null);
+  assert.equal(second.overrides, undefined);
+});
+
+// ---- School codes made on the admin page ("school:<CODE>" in KV), and the older SCHOOL_CODES secret
+const adminPass = () => mintAdmin({ who: ADMIN, admin: true, exp: Date.now() + 864e5 });
+const options = async (env) => (await call(env, '/auth/options', { body: {} })).json();
+const schoolSignIn = (env, code) => quiet(() => call(env, '/auth/school', { body: { code } }));
+
+test('an admin makes, lists and removes school codes; the code works at once in any capitals', async () => {
+  const env = adminEnv();
+  const pass = adminPass();
+  assert.deepEqual(await options(env), { school_codes: false }, 'no codes yet');
+  const made = await adminCall(env, '/admin/school-add', { name: ' Hudson\nMiddle School ', note: 'Paid, 4 sets' }, pass);
+  assert.equal(made.status, 200);
+  const s = (await made.json()).school;
+  assert.match(s.code, /^HUDSON-[2-9]{6}$/, 'a word from the name and 6 digits, no 0 or 1');
+  assert.deepEqual({ ...s, code: 'c', key: 'k', created: 'd' }, { code: 'c', key: 'k', name: 'Hudson Middle School', created: 'd', by: ADMIN, note: 'Paid, 4 sets', from: 'admin' });
+  assert.equal(s.key, s.code.replace('-', ''));
+  assert.deepEqual(await options(env), { school_codes: true });
+
+  // typed any way: capitals, spaces, dashes
+  for (const typed of [s.code, s.code.toLowerCase(), ' ' + s.code.replace('-', ' ') + ' ', s.code.split('').join('-')]) {
+    const r = await schoolSignIn(env, typed);
+    assert.equal(r.status, 200, typed);
+    assert.equal((await r.json()).name, 'Hudson Middle School');
+  }
+  assert.equal((await schoolSignIn(env, s.code.slice(0, -1) + (s.code.endsWith('9') ? '8' : '9'))).status, 400, 'one digit off');
+
+  // a code of Mark's own; a taken or too-short one is refused
+  const own = await adminCall(env, '/admin/school-add', { name: 'Maple Elementary', code: ' maple  elem--2026 ' }, pass);
+  assert.equal((await own.json()).school.code, 'MAPLE-ELEM-2026');
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: 'mapleelem2026' }, pass)).status, 409);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: s.code }, pass)).status, 409);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: 'Other', code: 'ab-12' }, pass)).status, 400);
+  assert.equal((await adminCall(env, '/admin/school-add', { name: '  ' }, pass)).status, 400, 'a name is needed');
+
+  const listed = await (await adminCall(env, '/admin/schools', {}, pass)).json();
+  assert.deepEqual(listed.schools.map((x) => [x.code, x.name, x.from]).sort(), [[s.code, 'Hudson Middle School', 'admin'], ['MAPLE-ELEM-2026', 'Maple Elementary', 'admin']]);
+
+  // removed: no new sign-ins, and sessions from it end on their next visit
+  const session = await (await schoolSignIn(env, s.code)).json();
+  const renew = () => call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${session.token}` } });
+  assert.equal((await renew()).status, 200);
+  assert.deepEqual(await (await adminCall(env, '/admin/school-remove', { code: s.code.toLowerCase() }, pass)).json(), { ok: true });
+  assert.equal((await renew()).status, 401, 'signed out on the next visit');
+  assert.equal((await schoolSignIn(env, s.code)).status, 400);
+  assert.deepEqual(await options(env), { school_codes: true }, 'one code is still left');
+  await adminCall(env, '/admin/school-remove', { code: 'MAPLE-ELEM-2026' }, pass);
+  assert.deepEqual(await options(env), { school_codes: false }, 'the last one gone');
+  assert.deepEqual((await (await adminCall(env, '/admin/schools', {}, pass)).json()).schools, []);
+});
+
+test('made-up school codes never repeat one in use, and fall back to a plain word', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'HUDSON-222222 = Hudson (secret)' });
+  const pass = adminPass();
+  const real = crypto.getRandomValues.bind(crypto);
+  // the random digits come out 222222 (taken in the secret) twice, then 333333 (taken in the store), then 444444
+  const queue = [0, 0, 1, 2];
+  env.AUTH.m.set('school:HUDSON333333', JSON.stringify({ name: 'Hudson (store)' }));
+  crypto.getRandomValues = (a) => { if (a instanceof Uint8Array && a.length === 6 && queue.length) { a.fill(queue.shift()); return a; } return real(a); };
+  try {
+    const r = await (await adminCall(env, '/admin/school-add', { name: 'Hudson Middle School' }, pass)).json();
+    assert.equal(r.school.code, 'HUDSON-444444');
+  } finally { crypto.getRandomValues = real; }
+  for (const [name, word] of [['The St. Mary\'s Academy', 'MARYS'], ['École Saint-Éloi', 'ECOLE'], ['北京学校', 'SCHOOL'], ['Washingtonville Junior High', 'WASHINGT']]) {
+    const c = (await (await adminCall(env, '/admin/school-add', { name }, pass)).json()).school.code;
+    assert.match(c, new RegExp(`^${word}-[2-9]{6}$`), name);
+    assert.ok(c.replace(/-/g, '').length >= 6);
+  }
+});
+
+test('codes in the SCHOOL_CODES secret still work, and are listed as read-only', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'MAPLE-1193 = Maple Elementary' });
+  const pass = adminPass();
+  assert.deepEqual(await options(env), { school_codes: true }, 'the secret alone counts');
+  const r = await schoolSignIn(env, 'maple 1193');
+  assert.equal(r.status, 200);
+  const listed = (await (await adminCall(env, '/admin/schools', {}, pass)).json()).schools;
+  assert.deepEqual(listed.map((x) => [x.code, x.name, x.from]), [['MAPLE-1193', 'Maple Elementary', 'secret']]);
+  const rm = await adminCall(env, '/admin/school-remove', { code: 'MAPLE-1193' }, pass);
+  assert.equal(rm.status, 409);
+  assert.deepEqual(await rm.json(), { error: 'secret' });
+  assert.equal((await schoolSignIn(env, 'MAPLE1193')).status, 200, 'still works');
+  // a session from a secret code ends when the code leaves the secret
+  const token = (await r.json()).token;
+  env.SCHOOL_CODES = '';
+  assert.equal((await call(env, '/auth/session', { body: {}, headers: { Authorization: `Bearer ${token}` } })).status, 401);
+  assert.deepEqual(await options(env), { school_codes: false });
+});
+
+test('the public "any school codes?" answer is true or false and nothing else', async () => {
+  const env = adminEnv({ SCHOOL_CODES: 'MAPLE-1193 = Maple Elementary' });
+  await adminCall(env, '/admin/school-add', { name: 'Hudson Middle School', note: 'secret note' }, adminPass());
+  const res = await call(env, '/auth/options', { body: {} });
+  assert.equal(res.status, 200);
+  const raw = await res.text();
+  assert.equal(raw, '{"school_codes":true}');
+  assert.equal(res.headers.get('Set-Cookie'), null);
+  // only the site's own pages, JSON only, like the rest of /auth
+  assert.equal((await call(env, '/auth/options', { body: {}, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await call(env, '/auth/options', { body: {}, origin: null })).status, 403);
+  assert.equal((await call(env, '/auth/options', { method: 'GET' })).status, 404);
+  // works without the session secret too (it says nothing about anyone)
+  assert.deepEqual(await options(makeEnv({ SESSION_SECRET: undefined })), { school_codes: false });
+  assert.deepEqual(await options(makeEnv({ AUTH: undefined, SCHOOL_CODES: 'MAPLE-1193 = Maple' })), { school_codes: true });
+});
+
+test('the admin list puts the "any school codes" flag right if it drifted', async () => {
+  const env = adminEnv();
+  const pass = adminPass();
+  env.AUTH.m.set('flag:school-codes', '1'); // left behind, no codes
+  await adminCall(env, '/admin/schools', {}, pass);
+  assert.deepEqual(await options(env), { school_codes: false });
+  const s = { code: 'OAK-2345', name: 'Oak', created: '2026-12-01', by: ADMIN, note: '' };
+  env.AUTH.m.set('school:OAK2345', JSON.stringify(s)); env.AUTH.meta.set('school:OAK2345', s); // flag missing
+  await adminCall(env, '/admin/schools', {}, pass);
+  assert.deepEqual(await options(env), { school_codes: true });
+});
+
+test('school-code sign-in keeps its rate limit, and a teacher session cannot make codes', async () => {
+  const env = adminEnv({ AUTH_LIMITER: { async limit({ key }) { return { success: !key.startsWith('school:') }; } } });
+  await adminCall(env, '/admin/school-add', { name: 'Oak', code: 'OAK-2345' }, adminPass());
+  assert.equal((await schoolSignIn(env, 'OAK-2345')).status, 429);
+  const teacher = mint({ who: 'school:OAK2345', name: 'Oak', exp: Date.now() + 864e5 });
+  for (const path of ['/admin/schools', '/admin/school-add', '/admin/school-remove']) {
+    assert.equal((await adminCall(env, path, { name: 'X', code: 'OAK-2345' }, teacher)).status, 401, path);
+    assert.equal((await adminCall(env, path, { name: 'X', code: 'OAK-2345' })).status, 401, path);
+  }
+  assert.equal(env.AUTH.m.has('school:OAK2345'), true, 'not removed');
 });
 
 const v2 = { v: 2, id: 'abc123def456', src: 'qr', role: 'teacher', tried: ['photos', 'sheet'], clarity: 4, kit: 'great', sheet: 'none', fix: ['site', 'price'], price: '40_80', nps: 9, t1: '=SUM(1)', t2: 'x'.repeat(900) };
@@ -769,4 +1203,14 @@ test('feedback: saves one answer set per id, refuses odd values, and only the to
   const csv = await ok.text();
   assert.match(csv, /'=SUM\(1\)/);
   assert.match(csv, /site\|price/);
+});
+
+test('feedback: an admin pass from the admin page reads the answers too, until that email stops being an admin', async () => {
+  const env = adminEnv({ FEEDBACK: kv() }); // no FEEDBACK_TOKEN at all
+  await call(env, '/feedback', { body: v2 });
+  const read = (pass) => call(env, '/feedback/export', { method: 'GET', origin: null, headers: { Authorization: `Bearer ${pass}` } });
+  assert.equal((await read(adminPass())).status, 200);
+  assert.equal((await read('not-a-pass.nope')).status, 404);
+  env.ADMIN_EMAILS = 'helper@wra.net';
+  assert.equal((await read(adminPass())).status, 404);
 });

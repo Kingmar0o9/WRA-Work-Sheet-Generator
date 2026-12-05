@@ -11,11 +11,15 @@
   var TOOLS = { worksheets: '../cell-kit-generator/', 'standards-ai': '../standards-ai/' };
   var STEPS = ['step-email', 'step-code', 'step-school', 'step-done'];
   var OFFLINE = 'The sign-in server can’t be reached. Check your internet connection, then try again.';
-  var NOT_FOUND = 'We couldn’t find that email. Use the email you requested your kit with, or check it for typos.';
+  var NOT_FOUND = 'We couldn’t find that email. Sign-in opens once Mark confirms your kit, for the email you requested it with. Check it for typos, or reply to any email from WRA STEM Kits to ask.';
   var email = '';
 
   function $(id) { return document.getElementById(id); }
-  function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  // (a mangled address, like ?next=%, must not stop the page: it just counts as no answer)
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
+    try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; }
+  }
   function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked: the cookie still works */ } }
   var next = TOOLS[param('next')] || '';
 
@@ -71,14 +75,42 @@
     if (focus) $('done-h').focus();
   }
 
+  // One code email per sign-in. Each request for a code sends an email, so:
+  // - only one request at a time (`sending`): a second tap, Enter plus a click, or a browser that
+  //   still fires submit on a disabled button can't send a second email;
+  // - "send a new code" waits WAIT seconds after each code (the email often takes that long);
+  // - going back and sending the same address again inside that wait just shows the code step,
+  //   since the code already on its way still works.
+  // The server (ai.wrastem.com) also answers a repeat for the same email within a few seconds
+  // without emailing again, for a reply that got lost on a slow school network.
+  var WAIT = 30, sending = false, sentTo = '', sentAt = 0, ticker = null;
+  function waitLeft() { return sentTo === email ? Math.ceil(WAIT - (new Date().getTime() - sentAt) / 1000) : 0; }
+  // the countdown on "send a new code" (worked out from the clock, so a paused tab can't stretch it)
+  function tick() {
+    var b = $('resend'), left = waitLeft();
+    if (!b.getAttribute('data-label')) b.setAttribute('data-label', b.textContent);
+    b.disabled = left > 0 || sending;
+    b.textContent = b.getAttribute('data-label') + (left > 0 ? ' in ' + left + ' s' : '');
+    if (left <= 0 && ticker) { clearInterval(ticker); ticker = null; }
+  }
+  function startWait() {
+    sentTo = email;
+    sentAt = new Date().getTime();
+    if (!ticker) ticker = setInterval(tick, 1000);
+    tick();
+  }
+
   // Ask for a code for `email`. Resolves to true, or to the message to show.
   function sendCode() {
+    sending = true;
     return post('start', { email: email }).then(function (res) {
+      sending = false;
       if (res.status === 200) {
         $('code-to').textContent = email;
         // test copies on this computer only (the live server never sends this)
         $('dev-code').hidden = !res.body.dev_code;
         $('dev-code-n').textContent = res.body.dev_code || '';
+        startWait();
         return true;
       }
       var e = res.body.error;
@@ -86,20 +118,29 @@
       if (e === 'invalid') return 'Enter your full email address, like name@school.org.';
       if (e === 'email_failed') return 'The code email couldn’t be sent. Please try again in a minute.';
       return trouble(res);
-    }, function () { return OFFLINE; });
+    }, function () { sending = false; return OFFLINE; });
   }
 
   $('step-email').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (sending) return;
     var form = this;
     email = $('email').value.replace(/\s/g, '').toLowerCase();
     if (!/^[^@]+@[^@]+\.[a-z]{2,}$/i.test(email)) return fail('email', 'Enter your full email address, like name@school.org.');
     $('email-err').textContent = '';
+    notice('');
+    if (waitLeft() > 0) {
+      // a code for this address was sent a moment ago and still works: don't email another
+      $('code').value = '';
+      show('step-code', 'code');
+      tick();
+      $('resent').textContent = 'We just sent a code to this address. Check your email.';
+      return;
+    }
     busy(form, 'Sending… ');
     sendCode().then(function (r) {
       busy(form);
       if (r !== true) return fail('email', r);
-      notice('');
       $('code').value = '';
       show('step-code', 'code');
     });
@@ -123,12 +164,13 @@
   });
 
   $('resend').addEventListener('click', function () {
+    if (sending || waitLeft() > 0) return;
     var b = this;
     b.disabled = true;
     $('code-err').textContent = '';
     $('resent').textContent = '';
     sendCode().then(function (r) {
-      b.disabled = false;
+      tick();
       if (r !== true) return fail('code', r);
       $('code').value = '';
       $('code').removeAttribute('aria-invalid');
@@ -157,6 +199,12 @@
     notice('You’re signed out on this browser.');
     show('step-email', 'email');
   });
+
+  // "Have a school code?" only when there is one to have. Hidden until the server says so, and
+  // left hidden if it can't be asked, so the option never flashes up and then vanishes.
+  post('options', {}).then(function (res) {
+    if (res.status === 200 && res.body.school_codes === true) $('school-alt').hidden = false;
+  }, function () {});
 
   // Arriving: ?out=1 signs out; a sign-in this browser still has (saved copy or cookie) goes straight on.
   var t = null;

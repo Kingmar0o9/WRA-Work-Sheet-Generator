@@ -23,9 +23,15 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth;
 body{margin:0;background:var(--stock);color:var(--ink);font-family:var(--sans);font-size:clamp(1.0625rem,1.05vw + .75rem,1.1875rem);line-height:1.55;font-weight:400;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 ::selection{background:var(--sun);color:var(--ink)}
 a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:2px}
+/* a tap answers with the control's own pressed state, not the browser's grey flash; no double-tap zoom delay */
+a,button,summary,label,input,textarea{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+input,textarea{caret-color:var(--leaf)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .on-leaf :focus-visible,.site-foot :focus-visible{outline-color:var(--sun)}
 img{display:block;max-width:100%;height:auto}
+/* <picture> offers each image in newer, smaller formats. It takes no box of its own, so layout is the same as a bare <img>. */
+picture{display:contents}
+picture>source{display:none}
 h1,h2,h3{font-weight:800;line-height:.98;letter-spacing:-.035em;margin:0;text-wrap:balance}
 p{margin:0;text-wrap:pretty}
 [hidden]{display:none!important}
@@ -37,11 +43,11 @@ p{margin:0;text-wrap:pretty}
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:48px;padding:0 22px;border-radius:999px;font:700 1rem/1 var(--sans);letter-spacing:-.01em;text-decoration:none;border:2px solid currentColor;cursor:pointer;white-space:nowrap;
   transition:transform .3s var(--ease),background-color .2s,border-color .2s,color .2s}
-.btn:hover{transform:translateY(-2px)}
+/* Lifts and nudges only where there is a real pointer: on a touch screen "hover" sticks after a tap. */
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}}
 .btn:active{transform:translateY(0) scale(.98);transition-duration:.08s}
 .btn svg{width:18px;height:18px;flex:none;transition:transform .35s var(--ease)}
-.btn:hover svg{transform:translateX(3px)}
-.btn.down:hover svg{transform:translateY(3px)}
+@media (hover:hover){.btn:hover svg{transform:translateX(3px)}.btn.down:hover svg{transform:translateY(3px)}}
 .btn:disabled{opacity:.6;cursor:progress;transform:none}
 .btn-sun{background:var(--sun);border-color:var(--sun);color:var(--ink)}
 .btn-sun:hover{background:var(--sun-hi);border-color:var(--sun-hi)}
@@ -70,7 +76,7 @@ p{margin:0;text-wrap:pretty}
 .site-head .wrap{display:flex;align-items:center;gap:16px;height:var(--head)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;letter-spacing:-.03em;text-decoration:none;white-space:nowrap;flex:none}
 .brand svg{width:30px;height:30px;transition:transform .6s var(--ease)}
-.brand:hover svg{transform:rotate(60deg)}
+@media (hover:hover){.brand:hover svg{transform:rotate(60deg)}}
 .site-nav{display:flex;align-items:center;gap:2px;margin-left:auto}
 .site-nav a{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:999px;font-weight:600;font-size:.95rem;text-decoration:none;opacity:.88;white-space:nowrap;transition:opacity .2s,background-color .2s}
 .site-nav a:hover{opacity:1;background:rgba(255,255,255,.1)}
@@ -138,10 +144,12 @@ p{margin:0;text-wrap:pretty}
 .foot-cols h2{font-size:.85rem;font-weight:700;letter-spacing:.01em;color:#9FB3A5;margin-bottom:10px;line-height:1.2}
 .foot-cols ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .foot-cols a{display:inline-block;padding:3px 0;font-weight:600}
+/* fingers: every footer link is a 44px row; the fine-print link gets the same reach */
+@media (pointer:coarse){.foot-cols ul{gap:0}.foot-cols a{display:flex;align-items:center;min-height:44px;padding:0}.foot-cols h2{margin-bottom:2px}.foot-fine a{display:inline-block;padding:8px 0}.menu>summary{min-height:44px}}
 .foot-fine{margin-top:clamp(36px,5vw,56px);padding-top:20px;border-top:1px solid rgba(246,247,242,.14);display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between;font-size:.8rem;color:#9FB3A5}
 .foot-fine p{max-width:80ch}
 @media (max-width:760px){.foot-grid{grid-template-columns:1fr}.foot-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:420px){.foot-cols{grid-template-columns:1fr}}
+@media (max-width:420px){.foot-cols{grid-template-columns:1fr;gap:18px}}
 
 /* ---------- motion ---------- */
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -160,6 +168,8 @@ p{margin:0;text-wrap:pretty}
    Without the script, or with reduced motion, they simply show. */
 @media (prefers-reduced-motion:no-preference){
   .reveal-on [data-reveal]{opacity:0;transform:translateY(18px);transition:opacity .7s var(--ease),transform .9s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
+  /* a photograph settles in a touch smaller as well, like a print being laid down */
+  .reveal-on [data-reveal="photo"]{transform:translateY(18px) scale(.97)}
   .reveal-on [data-reveal].in{opacity:1;transform:none}
 }
 

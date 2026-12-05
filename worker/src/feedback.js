@@ -5,6 +5,8 @@
 // after a bad connection overwrites the same entry instead of adding a second one.
 // Version 1 (5 questions) is still accepted, and still read back, in case an old copy of the page
 // is open on someone's phone.
+import { adminOf } from './auth.js';
+
 const SPEC = {
   // one choice
   role: { pick: 1, of: ['teacher', 'student', 'parent', 'other'] },
@@ -73,8 +75,12 @@ const csvCell = (v) => {
 // Each answer set says which `v` (version) it is: 1 has q1..q5, 2 has the names in SPEC plus t1, t2.
 export async function exportFeedback(request, env) {
   const given = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  // not set up, or the wrong token: the same plain "not found", so nobody can tell which
-  if (!env.FEEDBACK || !env.FEEDBACK_TOKEN || !(await same(given, env.FEEDBACK_TOKEN))) return [{ error: 'not_found' }, 404];
+  // Two ways in: the secret FEEDBACK_TOKEN (from a terminal), or an admin's pass from the admin
+  // page (wrastem.com/admin/), as long as that email is still in ADMIN_EMAILS.
+  const key = !!env.FEEDBACK_TOKEN && (await same(given, env.FEEDBACK_TOKEN));
+  const admin = key ? null : await adminOf(request, env);
+  // not set up, or neither way works: the same plain "not found", so nobody can tell which
+  if (!env.FEEDBACK || !(key || (admin && admin.still))) return [{ error: 'not_found' }, 404];
   const rows = [];
   let cursor;
   do {

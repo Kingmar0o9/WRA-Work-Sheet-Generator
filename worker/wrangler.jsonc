@@ -27,7 +27,10 @@
     { "name": "PURCHASE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
     { "name": "AUTH_LIMITER", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
     // Feedback survey: 10 submissions a minute from one address (a whole class can share one).
-    { "name": "FEEDBACK_LIMITER", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } }
+    { "name": "FEEDBACK_LIMITER", "namespace_id": "1005", "simple": { "limit": 10, "period": 60 } },
+    // the admin page (wrastem.com/admin/): 30 changes or list loads a minute. Who is an admin is a
+    // secret, not written here:  npx wrangler secret put ADMIN_EMAILS  (comma list of emails)
+    { "name": "ADMIN_LIMITER", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }
   ],
 
   // Sign-in codes wait here for 10 minutes (Workers KV, free plan). The first deploy creates
