@@ -281,6 +281,37 @@ and point the pages at `http://localhost:8787` instead of `https://ai.wrastem.co
 address sign in on that test copy, register it in the local store:
 `npx wrangler kv key put --binding AUTH --local "teacher:you@school.org" '{}'`.
 
+## Feedback survey (wrastem.com/feedback/)
+
+Ten questions (single choice, pick-all, two number scales, two optional written answers) at `wrastem.com/feedback/`, meant to be reached by QR
+code (`?src=qr` records that). No name, email or IP address is stored. Each answer set is one
+entry in the `FEEDBACK` KV store, keyed by an id the page makes, so a retry after a bad
+connection overwrites instead of doubling. The page keeps answers on the visitor's device until
+the server has them.
+
+Turn it on (one time):
+
+1. Nothing to create: like `AUTH`, the `FEEDBACK` store is made for you the first time you deploy.
+2. `npx wrangler secret put FEEDBACK_TOKEN`, and type a long random string. This is your read key.
+3. `npm run deploy`.
+
+Read the answers:
+
+```
+curl -H "Authorization: Bearer YOUR_TOKEN" https://ai.wrastem.com/feedback/export
+curl -H "Authorization: Bearer YOUR_TOKEN" "https://ai.wrastem.com/feedback/export?format=csv" > feedback.csv
+```
+
+Answers to the written questions are untrusted text: the CSV export defuses spreadsheet formulas,
+and the page never shows other people's answers. If you change a question's choices, change them in
+`feedback/index.html`, `feedback/results/index.html` and `worker/src/feedback.js` (the `SPEC` list there is the
+only thing the server will accept). Each saved answer set has a `v` field: 2 is the ten-question survey,
+1 is the first five-question one (still saved and read back, in case an old copy of the page is open).
+
+To see the answers on a page instead of a spreadsheet, open `wrastem.com/feedback/results/` and paste the
+`FEEDBACK_TOKEN`. It is kept only in that browser tab (sessionStorage), never in the address. Add `?demo=1`
+to see it with made-up answers, clearly marked DEMO. Your tags and stars stay in that browser only.
+
 ## Who can use the server
 
 Only the pages on `wrastem.com`. A question or a kit request from any other website, or

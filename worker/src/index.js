@@ -5,6 +5,7 @@
 //        "type": "science", "status": "ok"}
 // POST /purchase {"sets": 2, "school": "...", "email": "...", "agree": true}  ->  {"ok": true}
 // POST /auth/start, /auth/verify, /auth/school  ->  teacher sign-in (auth.js)
+// POST /feedback  ->  the survey at wrastem.com/feedback/ (feedback.js); GET /feedback/export reads the answers
 // GET  /health  ->  what is loaded
 //
 // Only the pages on wrastem.com may call /ask, /purchase and /auth (see "Who may call this server").
@@ -30,6 +31,7 @@ import data from '../../standards-ai/ngss.json';
 import sci from '../../standards-ai/science.json';
 import { sendThankYou, inboxes } from './thank-you.js';
 import { signIn, sessionOf, register, EMAIL } from './auth.js';
+import { saveFeedback, exportFeedback } from './feedback.js';
 import { createIndex, search, sourceText, codesIn, interpret, bandsIn, bandOf, tokens, smallTalk, createNotes, findNotes, noteText } from '../../standards-ai/search.js';
 
 const index = createIndex(data);
@@ -578,12 +580,29 @@ const app = {
     if (url.pathname === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
       return json({ ok: true, standards: data.count, retrieved: data.retrieved, model: env.MODEL });
     }
+    // Mark reads the answers with a secret token, from a terminal: no page, so no origin check
+    // (the results page at wrastem.com/feedback/results/ reads it too, so it gets the site's CORS headers)
+    if (url.pathname === '/feedback/export' && request.method === 'GET') {
+      const [body, status, type] = await exportFeedback(request, env);
+      return finish(type ? new Response(body, { status, headers: { 'Content-Type': type } }) : json(body, status), origin);
+    }
     const path = request.method === 'POST' ? url.pathname : '';
-    if (path !== '/ask' && path !== '/purchase' && !path.startsWith('/auth/')) return json({ error: 'not_found' }, 404);
+    if (path !== '/ask' && path !== '/purchase' && path !== '/feedback' && !path.startsWith('/auth/')) return json({ error: 'not_found' }, 404);
     // only the site's own pages, and only JSON (a page on another site can't send that unasked)
     if (!origin) return json({ error: 'forbidden' }, 403);
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json({ error: 'json_only' }, 415);
     if (path === '/purchase') return purchase(request, env);
+    if (path === '/feedback') {
+      // a few submissions a minute per visitor (a classroom shares one address, so not too few)
+      if (env.FEEDBACK_LIMITER) {
+        const { success } = await env.FEEDBACK_LIMITER.limit({ key: 'feedback:' + visitor(request) });
+        if (!success) return json({ error: 'slow_down' }, 429);
+      }
+      const read = await readJson(request, 8 * 1024);
+      if (read.tooBig) return json({ error: 'too_large' }, 413);
+      const [reply, status] = await saveFeedback(env, read.body || {});
+      return json(reply, status);
+    }
     if (path !== '/ask') {
       const read = await readJson(request, AUTH_MAX_BYTES);
       if (read.tooBig) return json({ error: 'too_large' }, 413);

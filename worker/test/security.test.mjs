@@ -47,6 +47,7 @@ function kv() {
     async get(k, o) { const v = m.get(k); return v === undefined ? null : o && o.type === 'json' ? JSON.parse(v) : v; },
     async put(k, v, o) { assert.ok(!o || !o.expiration || o.expiration * 1000 >= Date.now() + 60e3, 'KV needs 60s or more'); m.set(k, v); },
     async delete(k) { m.delete(k); },
+    async list({ prefix = '' } = {}) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; },
   };
 }
 // a session token made the way the server makes one, so tests can make expired or forged ones
@@ -741,4 +742,31 @@ test('without its secret or code store, sign-in says it is not set up', async ()
     assert.equal(res.status, 503);
   }
   assert.equal((await call(makeEnv({ SESSION_SECRET: undefined }), '/ask', { body: { q: 'hi' } })).status, 401);
+});
+
+const v2 = { v: 2, id: 'abc123def456', src: 'qr', role: 'teacher', tried: ['photos', 'sheet'], clarity: 4, kit: 'great', sheet: 'none', fix: ['site', 'price'], price: '40_80', nps: 9, t1: '=SUM(1)', t2: 'x'.repeat(900) };
+test('feedback: saves one answer set per id, refuses odd values, and only the token reads them', async () => {
+  const env = makeEnv({ FEEDBACK: kv(), FEEDBACK_TOKEN: 'read-me' });
+  assert.equal((await call(env, '/feedback', { body: v2 })).status, 200);
+  assert.equal((await call(env, '/feedback', { body: v2 })).status, 200); // a retry is the same entry
+  const odd = [{ role: 'boss' }, { tried: [] }, { tried: ['kit', 'kit'] }, { fix: ['site', 'kit', 'ai'] }, { fix: 'site' }, { clarity: 6 }, { clarity: '4' }, { nps: 11 }, { nps: 2.5 }, { price: undefined }];
+  for (const o of odd) assert.equal((await call(env, '/feedback', { body: { ...v2, id: 'zzz999yyy888', ...o } })).status, 400, JSON.stringify(o));
+  assert.equal((await call(env, '/feedback', { body: v2, origin: 'https://evil.example' })).status, 403);
+  assert.equal(env.FEEDBACK.m.size, 1);
+  const saved = JSON.parse([...env.FEEDBACK.m.values()][0]);
+  assert.equal(saved.t2.length, 600);
+  assert.deepEqual(saved.fix, ['site', 'price']);
+  assert.equal(saved.website, undefined);
+  // an old copy of the 5-question page still works, and is read back marked as version 1
+  const v1 = { id: 'old111old222', q1: 'clear', q2: 'kit', q3: 'yes', q4: 'a', q5: 'b' };
+  assert.equal((await call(env, '/feedback', { body: v1 })).status, 200);
+  assert.equal((await call(env, '/feedback', { body: { ...v1, id: 'old333old444', q1: 'x' } })).status, 400);
+  assert.equal((await call(env, '/feedback/export', { method: 'GET', origin: null })).status, 404);
+  const got = await call(env, '/feedback/export', { method: 'GET', headers: { Authorization: 'Bearer read-me' } });
+  assert.equal(got.headers.get('Access-Control-Allow-Origin'), SITE); // the results page reads it
+  assert.deepEqual((await got.json()).responses.map((r) => r.v).sort(), [1, 2]);
+  const ok = await call(env, '/feedback/export?format=csv', { method: 'GET', origin: null, headers: { Authorization: 'Bearer read-me' } });
+  const csv = await ok.text();
+  assert.match(csv, /'=SUM\(1\)/);
+  assert.match(csv, /site\|price/);
 });

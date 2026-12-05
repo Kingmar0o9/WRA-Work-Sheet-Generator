@@ -25,13 +25,18 @@
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
     { "name": "PURCHASE_LIMITER", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
-    { "name": "AUTH_LIMITER", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
+    { "name": "AUTH_LIMITER", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
+    // Feedback survey: 10 submissions a minute from one address (a whole class can share one).
+    { "name": "FEEDBACK_LIMITER", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } }
   ],
 
   // Sign-in codes wait here for 10 minutes (Workers KV, free plan). The first deploy creates
   // this store by itself. Sessions are not stored anywhere: they are signed with a secret,
   // set once with  npx wrangler secret put SESSION_SECRET  (see README.md, "Teacher sign-in").
-  "kv_namespaces": [{ "binding": "AUTH" }],
+  // The second store, FEEDBACK, holds the answers to the survey at wrastem.com/feedback/ (no
+  // names or emails). Read them with a secret token: npx wrangler secret put FEEDBACK_TOKEN
+  // (see README.md, "Feedback survey").
+  "kv_namespaces": [{ "binding": "AUTH" }, { "binding": "FEEDBACK" }],
 
   // Purchase requests are emailed (free) to a verified address in the Cloudflare account.
   // That address is a secret, not written here: npx wrangler secret put NOTIFY_TO

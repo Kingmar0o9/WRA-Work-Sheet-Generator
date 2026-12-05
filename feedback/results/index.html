@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Mark's private results page. After editing the script, put its new hash in the policy below
+     (the command is at the top of ../index.html). Answers come only from this site's server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wXu1f6Qu5hOtsvAJV/WGAmRKiJGYSb393eNLZOrRrRg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://ai.wrastem.com; base-uri 'none'; form-action 'none'">
+<title>Feedback results · WRA STEM Kits</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#124A2B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="feedback-endpoint" content="https://ai.wrastem.com/feedback/export">
+<link rel="preload" href="../../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Results page only. Same tokens as DESIGN.md: flat colors, 2px ink rules, no shadows. */
+@font-face{font-family:"Bricolage";src:url(../../assets/fonts/bricolage-wght.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--stock:#F6F7F2;--ink:#13261C;--ink-2:#3E5446;--leaf:#124A2B;--leaf-deep:#0C3520;--sun:#F6C343;--plum:#6B3A80;--coral:#B8391F;--soft:#E6EBDF;
+--sans:"Bricolage",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.16,1,.3,1);color-scheme:light}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--stock);color:var(--ink);font:400 1rem/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.top :focus-visible{outline-color:var(--sun)}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+.top{background:var(--leaf);color:var(--stock)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;letter-spacing:-.03em;white-space:nowrap}
+.brand svg{width:30px;height:30px}
+.top .acts{display:flex;gap:8px;flex-wrap:wrap}
+h1{font-weight:800;font-size:clamp(2rem,5vw,3.2rem);line-height:1.02;letter-spacing:-.035em;margin:clamp(24px,4vw,44px) 0 6px}
+h2{font-weight:800;font-size:clamp(1.3rem,2.4vw,1.7rem);line-height:1.1;letter-spacing:-.025em}
+h3{font-weight:700;font-size:1.02rem;line-height:1.3}
+.sub{color:var(--ink-2);max-width:62ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:44px;padding:0 18px;border-radius:999px;font:700 .95rem/1 var(--sans);border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap;transition:transform .3s var(--ease),background-color .2s,color .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.go{background:var(--ink);color:var(--stock);min-height:48px}
+.btn.go:hover{background:var(--leaf-deep);border-color:var(--leaf-deep)}
+.btn.sm{min-height:44px;padding:0 14px;font-size:.88rem}
+.top .btn{border-color:var(--stock);color:var(--stock)}
+.top .btn:hover{background:rgba(255,255,255,.14)}
+.sticker{display:inline-block;background:var(--sun);color:var(--ink);font-weight:700;font-size:.9rem;padding:4px 10px;border-radius:6px}
+.demo{margin:14px 0 0}
+label.f{display:block;font-weight:700;font-size:.9rem;margin-bottom:4px}
+input,select{font:500 1rem var(--sans);color:var(--ink);min-height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:#fff;max-width:100%}
+input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:var(--leaf)}
+.gate{max-width:520px;margin:clamp(24px,6vw,64px) 0;padding:24px;border:2px solid var(--ink);border-radius:16px;background:#fff}
+.gate form{display:grid;gap:12px;margin-top:14px}
+.gate input{width:100%;min-height:52px}
+.err{color:var(--coral);font-weight:700;min-height:1.5em}
+.rule{border:0;border-top:2px solid var(--ink);margin:clamp(28px,5vw,48px) 0 0}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:20px 0 0;padding:16px;border:2px solid var(--ink);border-radius:16px;background:#fff}
+.filters>div{min-width:130px}
+.filters .push{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border:2px solid var(--ink);margin-top:20px;background:#fff}
+.stats div{padding:14px 16px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);margin:0 -2px -2px 0}
+.stats b{display:block;font-weight:800;font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.1;letter-spacing:-.03em}
+.stats span{color:var(--ink-2);font-size:.92rem}
+section.blk{margin-top:clamp(28px,5vw,48px)}
+.blk>h2{margin-bottom:6px}
+.fix{width:100%;border-collapse:collapse;margin-top:14px;background:#fff;border:2px solid var(--ink)}
+.fix th,.fix td{text-align:left;padding:10px 14px;border-bottom:2px solid var(--ink);vertical-align:top}
+.fix th{font-weight:700;font-size:.9rem;background:var(--soft)}
+.fix td:first-child{font-weight:800;width:2.5rem}
+.fix .n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fix .q{color:var(--ink-2);font-size:.92rem}
+.fix button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em;min-height:44px;display:inline-flex;align-items:center}
+.fix button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;margin-top:16px}
+.card{padding:18px;border:2px solid var(--ink);border-radius:16px;background:#fff}
+.card h3{margin-bottom:2px}
+.card .meta{color:var(--ink-2);font-size:.88rem;margin-bottom:12px}
+.big{font-weight:800;font-size:2.4rem;line-height:1;letter-spacing:-.035em}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-top:9px;font-size:.93rem}
+.bar .track{grid-column:1 / -1;height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--leaf);border-radius:6px;transform-origin:0 50%;transition:transform .5s var(--ease)}
+.bar i.bad{background:var(--coral)}.bar i.mid{background:var(--ink-2)}
+.bar b{font-variant-numeric:tabular-nums}
+.bar span{overflow-wrap:anywhere}
+.three{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 6px;font-size:.9rem;color:var(--ink-2)}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:14px 0}
+.tools input[type=search]{min-width:220px;flex:1}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
+.item{padding:16px 18px;border:2px solid var(--ink);border-radius:16px;background:#fff;margin-top:12px}
+.item.done{background:var(--soft);opacity:.8}
+.item .top2{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--ink-2);font-size:.88rem;margin-bottom:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:2px solid var(--ink);border-radius:999px;padding:0 10px;min-height:28px;font-size:.85rem;font-weight:600;background:transparent;color:var(--ink);font-family:var(--sans)}
+.chip.theme{border-style:dashed;border-color:var(--plum);color:var(--plum);cursor:pointer}
+.chip.tag{background:var(--ink);color:var(--stock)}
+.chip.tag button{all:unset;cursor:pointer;padding:0 2px;font-weight:800}
+.chip.tag button:focus-visible{outline:2px solid var(--sun)}
+.item .txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.05rem}
+.item .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.item .row input[type=text]{min-height:44px;width:160px}
+.star[aria-pressed=true]{background:var(--sun);border-color:var(--sun)}
+.done-b[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--stock)}
+#digest{width:100%;min-height:260px;padding:12px;font:500 .92rem/1.5 ui-monospace,Menlo,monospace;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.foot{margin:48px 0;color:var(--ink-2);font-size:.9rem}
+@media (max-width:560px){.filters .push{margin-left:0}.fix th:nth-child(4),.fix td:nth-child(4){display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="4.6" fill="currentColor"/><ellipse cx="21.4" cy="20.2" rx="2.6" ry="1.7" fill="currentColor" transform="rotate(-30 21.4 20.2)"/></svg>WRA STEM Kits · Results</div>
+  <div class="acts" id="topacts" hidden><button class="btn sm" id="refresh" type="button">Refresh</button><button class="btn sm" id="lock" type="button">Lock</button></div>
+</div></header>
+
+<main class="wrap">
+  <h1>Feedback results</h1>
+  <p class="sub">What people said in the survey at wrastem.com/feedback. Only you can open this page, with your key.</p>
+  <p class="demo" id="demoNote" hidden><span class="sticker">DEMO DATA: made-up answers, not real people</span></p>
+
+  <div class="gate" id="gate">
+    <h2>Enter your key</h2>
+    <p class="sub">The same FEEDBACK_TOKEN you set on the server. It stays in this tab only and is forgotten when you close it.</p>
+    <form id="gform">
+      <div><label class="f" for="tok">Key</label><input id="tok" type="password" autocomplete="off" required></div>
+      <p class="err" id="gerr" role="alert"></p>
+      <div><button class="btn go" type="submit" id="gbtn">Show results</button></div>
+    </form>
+    <p class="sub" style="margin-top:14px">No answers yet? <a href="?demo=1">See it with demo data</a>.</p>
+  </div>
+
+  <div id="dash" hidden>
+    <div class="filters" role="group" aria-label="Filters">
+      <div><label class="f" for="fRole">Who</label><select id="fRole"></select></div>
+      <div><label class="f" for="fSrc">Came from</label><select id="fSrc"></select></div>
+      <div><label class="f" for="fFrom">From</label><input id="fFrom" type="date"></div>
+      <div><label class="f" for="fTo">To</label><input id="fTo" type="date"></div>
+      <div class="push"><button class="btn sm" id="reset" type="button">Clear filters</button><button class="btn sm" id="csv" type="button">Download CSV</button><button class="btn sm go" id="copy" type="button">Copy findings</button></div>
+    </div>
+    <p class="sub" id="live" role="status" style="margin-top:10px"></p>
+    <div class="stats" id="stats"></div>
+
+    <section class="blk"><hr class="rule"><h2 style="margin-top:28px">Top things to fix</h2>
+      <p class="sub">Ranked by how many people picked it as a first fix, plus how many written answers mention it. Themes are found by simple keywords, so read the answers too.</p>
+      <div id="fixwrap"></div></section>
+
+    <section class="blk"><hr class="rule"><h2 style="margin-top:28px">Every question</h2><div class="grid" id="qs"></div></section>
+
+    <section class="blk"><hr class="rule"><h2 style="margin-top:28px">Written answers</h2>
+      <div class="tools">
+        <div style="flex:1;min-width:220px"><label class="f" for="search">Search</label><input id="search" type="search" placeholder="Search the words people wrote"></div>
+        <div><label class="f" for="theme">Theme or tag</label><select id="theme"></select></div>
+        <div><label class="f" for="sort">Sort</label><select id="sort"><option value="new">Newest first</option><option value="long">Longest first</option><option value="star">Starred first</option></select></div>
+        <label class="chk"><input type="checkbox" id="hideDone"> Hide done</label>
+      </div>
+      <p class="sub" id="fcount" role="status"></p>
+      <div id="items"></div>
+      <p style="margin-top:14px"><button class="btn" id="more" type="button" hidden>Show more</button></p></section>
+
+    <section class="blk"><hr class="rule"><h2 style="margin-top:28px">Findings to copy</h2>
+      <details id="dg"><summary>Show the text</summary><textarea id="digest" readonly aria-label="Findings in plain text"></textarea></details></section>
+    <p class="foot">Stars, tags and "done" are saved in this browser only, not on the server.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var demo = /[?&]demo=1(&|$)/.test(location.search);
+  var endpoint = document.querySelector('meta[name="feedback-endpoint"]').content;
+  var TOKEN_KEY = 'wra-fb-token', NOTES_KEY = 'wra-fb-notes';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---- the questions (the keys match worker/src/feedback.js and the survey page)
+  var L = {
+    role: { teacher: 'Teacher', student: 'Student', parent: 'Parent or homeschooler', other: 'Something else', v1: 'Early survey (5 questions)' },
+    tried: { photos: 'Photos or the 3D cell', kit: 'A real kit', sheet: 'Worksheet maker', ai: 'Standards AI', none: 'None yet' },
+    kit: { great: 'Really well', ok: 'Okay', poor: 'Not very well', none: 'Haven\u2019t seen or used it' },
+    sheet: { great: 'Easy and useful', ok: 'Worked, but confusing', poor: 'Hard to use', none: 'Haven\u2019t tried it' },
+    fix: { site: 'Website is hard to understand', kit: 'The kit pieces', sheet: 'The worksheets', ai: 'Standards AI', howto: 'How to use it', price: 'Price, or how to get one', none: 'Nothing, it\u2019s good' },
+    price: { u20: 'Under $20', '20_40': '$20 to $40', '40_80': '$40 to $80', '80_150': '$80 to $150', o150: 'More than $150', unsure: 'Not sure / not my decision' }
+  };
+  var CARDS = [
+    { k: 'role', t: 'Who answered', y: 'one' }, { k: 'tried', t: 'What they have looked at or tried', y: 'many' },
+    { k: 'clarity', t: 'How easy it was to tell what the kit is', y: 'rate', lo: 1, hi: 5, note: '1 = very confusing, 5 = super clear' },
+    { k: 'kit', t: 'How well the pieces show a plant cell', y: 'one', bad: ['poor'], skip: 'none' },
+    { k: 'sheet', t: 'How the worksheet maker was', y: 'one', bad: ['poor'], skip: 'none' },
+    { k: 'fix', t: 'What to fix first (up to two each)', y: 'many' },
+    { k: 'price', t: 'What one kit should cost', y: 'one' },
+    { k: 'nps', t: 'Would they tell someone about it?', y: 'rate', lo: 0, hi: 10, nps: 1, note: '0 = not at all likely, 10 = extremely likely' }
+  ];
+  var TEXTS = [['t1', 'Hardest or most confusing part'], ['t2', 'Change first, or keep'], ['q4', 'Early survey: what would make it more useful'], ['q5', 'Early survey: confusing, missing or broken']];
+  var TLAB = {}; TEXTS.forEach(function (t) { TLAB[t[0]] = t[1]; });
+  // themes by keyword; each written answer can match several
+  var THEMES = [
+    ['price', 'Price and buying', /price|cost|expens|cheap|afford|\$|budget|fund|pay|buy|order|ship/i],
+    ['howto', 'Instructions and how to start', /instruction|how to|direction|guide|booklet|step|tutorial|video|start|where to|manual|card/i],
+    ['site', 'Website and finding things', /website|site\b|page|menu|button|click|navigat|find|layout|scroll|load|slow|mobile|phone/i],
+    ['sheet', 'Worksheets and assessment', /worksheet|answer key|handout|print|quiz|assess|test|question/i],
+    ['ai', 'Standards AI and NGSS', /standards ai|\bai\b|chatbot|ngss|standard|align/i],
+    ['kit', 'Kit pieces and durability', /\bkit\b|piece|magnet|3d|model|plastic|break|durab|small|colou?r|size|snap/i],
+    ['time', 'Class time and planning', /class|period|minute|lesson|schedul|plan|time|prep/i],
+    ['words', 'Words and reading level', /\bword|vocab|term|reading|level|define|definition|explain|jargon|understand/i],
+    ['access', 'Access and languages', /access|screen reader|color ?blind|font|contrast|spanish|language|translat|\bell\b/i],
+    ['ideas', 'Ideas and wishes', /\bmore\b|\badd\b|missing|wish|would love|game|animal|organelle|other cell|lab\b|idea/i]
+  ];
+  var THEME_NAME = {}; THEMES.forEach(function (t) { THEME_NAME[t[0]] = t[1]; });
+  var themesOf = function (txt) { return THEMES.filter(function (t) { return t[2].test(txt); }).map(function (t) { return t[0]; }); };
+
+  // ---- demo answers: made up, labeled, same every time
+  function demoRows() {
+    var seed = 20261202, rnd = function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
+    var some = function (a, max) { var r = a.filter(function () { return rnd() < .45; }).slice(0, max); return r.length ? r : [a[0]]; };
+    var T1 = ['I wasn\u2019t sure how to fit it into a 45-minute class.', 'I didn\u2019t know what a vacuole was until I clicked the part.', 'Finding where to start on the home page.', 'The worksheet maker had too many choices at first.', 'Standards AI answered, but I couldn\u2019t tell which NGSS standard it meant.', 'Not knowing the price before I filled in the form.', 'Hard to tell how the magnets snap together from the photos.', 'The words on the answer key were too hard for my sixth graders.', ''];
+    var T2 = ['Add a quick quiz for the end of the lesson.', 'Add a game, or make the pieces more colorful.', 'A short video showing how the pieces snap together.', 'Keep the worksheets exactly as they are. They are great.', 'Make the website load faster on my school Chromebook.', 'More instructions for substitute teachers.', 'Please add an animal cell so we can compare.', 'Lower the price so a whole class can afford a set.', 'Translate the worksheets into Spanish.', ''];
+    var rows = [], now = Date.now();
+    for (var i = 0; i < 40; i++) {
+      var role = pick(['teacher', 'teacher', 'teacher', 'student', 'student', 'parent', 'other']);
+      var tried = some(['photos', 'kit', 'sheet', 'ai'], 4);
+      rows.push({ id: 'demo' + (1000 + i), v: 2, t: new Date(now - Math.floor(rnd() * 21 * 864e5)).toISOString(), src: pick(['qr', 'qr', 'qr', '', 'class']), role: role, tried: tried,
+        clarity: Math.min(5, 2 + Math.floor(rnd() * 4)), kit: pick(['great', 'great', 'ok', 'ok', 'poor', 'none']), sheet: pick(['great', 'ok', 'ok', 'poor', 'none', 'none']),
+        fix: some(['site', 'kit', 'sheet', 'ai', 'howto', 'price'], 2), price: pick(['u20', '20_40', '20_40', '40_80', '40_80', '80_150', 'unsure', 'unsure']),
+        nps: Math.min(10, Math.floor(4 + rnd() * 7)), t1: pick(T1), t2: pick(T2) });
+    }
+    rows.push({ id: 'demo2000', v: 1, t: new Date(now - 25 * 864e5).toISOString(), src: 'qr', q1: 'mostly', q2: 'kit', q3: 'maybe', q4: 'Add labeled cell diagram cards.', q5: 'The instructions were a bit hard to find.' });
+    return rows.sort(function (a, b) { return a.t < b.t ? -1 : 1; });
+  }
+
+  // ---- loading
+  var ALL = [], FILT = [], notes = {}, shown = 50;
+  try { notes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) {}
+  var saveNotes = function () { try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch (e) {} };
+  function fetchRows() {
+    var tok = ''; try { tok = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+    return fetch(endpoint, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' }).then(function (r) {
+      if (r.status === 404) throw new Error('That key didn\u2019t work, or the survey isn\u2019t set up on the server yet.');
+      if (!r.ok) throw new Error('The server said something went wrong (' + r.status + '). Try again in a minute.');
+      return r.json();
+    }, function () { throw new Error('Couldn\u2019t reach the server. Check your connection and try again.'); }).then(function (j) { return j.responses || []; });
+  }
+  function start(rows) {
+    ALL = rows;
+    $('gate').hidden = true; $('dash').hidden = false; $('topacts').hidden = demo;
+    $('demoNote').hidden = !demo;
+    fillSelects(); apply();
+  }
+  function init() {
+    if (demo) { $('topacts').hidden = true; start(demoRows()); return; }
+    var has = ''; try { has = sessionStorage.getItem(TOKEN_KEY); } catch (e) {}
+    if (has) load(); 
+  }
+  function load() {
+    $('gbtn').disabled = true; $('gerr').textContent = '';
+    fetchRows().then(start, function (e) {
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
+      $('gate').hidden = false; $('dash').hidden = true; $('gerr').textContent = e.message;
+    }).then(function () { $('gbtn').disabled = false; });
+  }
+  $('gform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    try { sessionStorage.setItem(TOKEN_KEY, $('tok').value.trim()); } catch (x) {}
+    $('tok').value = ''; load();
+  });
+  $('lock').onclick = function () { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} location.reload(); };
+  $('refresh').onclick = load;
+
+  // ---- filters
+  function opt(sel, v, t) { var o = el('option', '', t); o.value = v; sel.appendChild(o); }
+  function fillSelects() {
+    var r = $('fRole'), s = $('fSrc'); r.innerHTML = ''; s.innerHTML = '';
+    opt(r, '', 'Everyone'); Object.keys(L.role).forEach(function (k) { opt(r, k, L.role[k]); });
+    opt(s, '', 'Anywhere');
+    var seen = {}; ALL.forEach(function (x) { seen[x.src || '(none)'] = 1; });
+    Object.keys(seen).sort().forEach(function (k) { opt(s, k, k === 'qr' ? 'QR code (qr)' : k === '(none)' ? 'A plain link' : k); });
+  }
+  var day = function (iso) { var d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  function apply() {
+    var role = $('fRole').value, src = $('fSrc').value, a = $('fFrom').value, b = $('fTo').value;
+    FILT = ALL.filter(function (x) {
+      if (role && (x.v === 2 ? x.role : 'v1') !== role) return false;
+      if (src && (x.src || '(none)') !== src) return false;
+      var d = day(x.t); return (!a || d >= a) && (!b || d <= b);
+    });
+    shown = 50;
+    renderStats(); renderFix(); renderCards(); fillThemes(); renderItems(); renderDigest();
+    $('live').textContent = 'Showing ' + FILT.length + ' of ' + ALL.length + ' answers.';
+  }
+  ['fRole', 'fSrc', 'fFrom', 'fTo'].forEach(function (id) { $(id).addEventListener('change', apply); });
+  $('reset').onclick = function () { ['fRole', 'fSrc', 'fFrom', 'fTo'].forEach(function (id) { $(id).value = ''; }); apply(); };
+
+  // ---- numbers
+  var v2 = function () { return FILT.filter(function (x) { return x.v === 2; }); };
+  function count(rows, k) { var c = {}; rows.forEach(function (x) { [].concat(x[k]).forEach(function (v) { if (v != null) c[v] = (c[v] || 0) + 1; }); }); return c; }
+  var avg = function (rows, k) { var a = rows.map(function (x) { return x[k]; }).filter(function (n) { return typeof n === 'number'; }); return a.length ? a.reduce(function (p, c) { return p + c; }, 0) / a.length : null; };
+  function nps(rows) { var n = rows.filter(function (x) { return typeof x.nps === 'number'; }); if (!n.length) return null; var p = n.filter(function (x) { return x.nps >= 9; }).length, d = n.filter(function (x) { return x.nps <= 6; }).length; return { score: Math.round((p - d) / n.length * 100), p: p, d: d, m: n.length - p - d, n: n.length }; }
+  var pct = function (a, b) { return b ? Math.round(a / b * 100) : 0; };
+  var fmtDay = function (iso) { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+
+  function renderStats() {
+    var s = $('stats'), n = v2(), np = nps(n), cl = avg(n, 'clarity'); s.innerHTML = '';
+    function cell(big, small, sm) { var d = el('div'); var b = el('b', '', big); if (sm) b.style.fontSize = '1.25rem'; d.appendChild(b); d.appendChild(el('span', '', small)); s.appendChild(d); }
+    cell(String(FILT.length), 'answers' + (ALL.length !== FILT.length ? ' (of ' + ALL.length + ')' : ''));
+    cell(FILT.length ? fmtDay(FILT[0].t) + (day(FILT[0].t) === day(FILT[FILT.length - 1].t) ? '' : ' to ' + fmtDay(FILT[FILT.length - 1].t)) : 'None', 'dates', 1);
+    cell(np ? (np.score > 0 ? '+' : '') + np.score : 'n/a', 'tell-a-friend score (−100 to +100)');
+    cell(cl ? cl.toFixed(1) + ' / 5' : 'n/a', 'how clear the kit is');
+    cell(String(FILT.filter(function (x) { return x.v !== 2; }).length), 'from the early 5-question survey');
+  }
+  function bars(host, counts, labels, total, bad, skip) {
+    Object.keys(labels).forEach(function (k) {
+      var n = counts[k] || 0, row = el('div', 'bar'), tr = el('div', 'track'), i = el('i', bad && bad.indexOf(k) > -1 ? 'bad' : k === skip ? 'mid' : '');
+      i.style.width = pct(n, total) + '%';
+      row.appendChild(el('span', '', labels[k])); row.appendChild(el('b', '', n + ' · ' + pct(n, total) + '%'));
+      tr.appendChild(i); row.appendChild(tr); host.appendChild(row);
+    });
+  }
+  function renderCards() {
+    var g = $('qs'), n = v2(); g.innerHTML = '';
+    CARDS.forEach(function (c) {
+      var card = el('div', 'card'), answered = n.filter(function (x) { return x[c.k] != null; }), cnt = count(n, c.k);
+      card.appendChild(el('h3', '', c.t)); card.appendChild(el('p', 'meta', answered.length + ' answered' + (c.y === 'many' ? ' · people could pick more than one' : '') + (c.note ? ' · ' + c.note : '')));
+      if (!answered.length) { card.appendChild(el('p', 'sub', 'No answers yet.')); g.appendChild(card); return; }
+      if (c.y === 'rate') {
+        var lab = {}; for (var v = c.lo; v <= c.hi; v++) lab[v] = String(v);
+        if (c.nps) {
+          var np = nps(n); card.appendChild(el('p', 'big', (np.score > 0 ? '+' : '') + np.score));
+          var t = el('p', 'three'); [['Would tell others (9–10)', np.p], ['In between (7–8)', np.m], ['Unlikely (0–6)', np.d]].forEach(function (x) { t.appendChild(el('span', '', x[0] + ': ' + x[1])); }); card.appendChild(t);
+        } else card.appendChild(el('p', 'big', avg(n, c.k).toFixed(1) + ' / ' + c.hi));
+        var host = el('div'); bars(host, cnt, lab, answered.length, c.nps ? [0, 1, 2, 3, 4, 5, 6].map(String) : ['1', '2']); card.appendChild(host);
+      } else bars(card, cnt, c.k === 'role' ? { teacher: L.role.teacher, student: L.role.student, parent: L.role.parent, other: L.role.other } : L[c.k], c.y === 'many' ? answered.length : answered.length, c.bad, c.skip);
+      g.appendChild(card);
+    });
+  }
+
+  // ---- written answers, one list
+  function texts() {
+    var out = [];
+    FILT.forEach(function (x) {
+      TEXTS.forEach(function (f) {
+        var s = (x[f[0]] || '').trim(); if (!s) return;
+        out.push({ key: x.id + ':' + f[0], f: f[0], text: s, t: x.t, role: x.v === 2 ? x.role : 'v1', src: x.src, themes: themesOf(s) });
+      });
+    });
+    return out;
+  }
+    function fillThemes() {
+    var sel = $('theme'), keep = sel.value; sel.innerHTML = '';
+    opt(sel, '', 'All'); opt(sel, '~star', 'Starred only'); opt(sel, '~open', 'Not done yet');
+    THEMES.forEach(function (t) { opt(sel, 't:' + t[0], 'Theme: ' + t[1]); });
+    var tags = {}; Object.keys(notes).forEach(function (k) { notes[k].tags.forEach(function (g) { tags[g] = 1; }); });
+    Object.keys(tags).sort().forEach(function (g) { opt(sel, 'g:' + g, 'Tag: ' + g); });
+    sel.value = keep; if (sel.value !== keep) sel.value = '';
+  }
+  function renderItems() {
+    var q = $('search').value.trim().toLowerCase(), th = $('theme').value, hide = $('hideDone').checked, sort = $('sort').value;
+    var list = texts().filter(function (x) {
+      var nt = notes[x.key] || { s: 0, d: 0, tags: [] };
+      if (q && x.text.toLowerCase().indexOf(q) < 0 && nt.tags.join(' ').toLowerCase().indexOf(q) < 0) return false;
+      if (hide && nt.d) return false;
+      if (th === '~star') return !!nt.s;
+      if (th === '~open') return !nt.d;
+      if (th.indexOf('t:') === 0) return x.themes.indexOf(th.slice(2)) > -1;
+      if (th.indexOf('g:') === 0) return nt.tags.indexOf(th.slice(2)) > -1;
+      return true;
+    });
+    list.sort(function (a, b) {
+      if (sort === 'long') return b.text.length - a.text.length;
+      if (sort === 'star') { var d = ((notes[b.key] || {}).s | 0) - ((notes[a.key] || {}).s | 0); if (d) return d; }
+      return a.t < b.t ? 1 : -1;
+    });
+    var host = $('items'); host.innerHTML = '';
+    list.slice(0, shown).forEach(function (x) { host.appendChild(itemEl(x)); });
+    $('fcount').textContent = list.length ? 'Showing ' + Math.min(shown, list.length) + ' of ' + list.length + ' written answers.' : 'No written answers match.';
+    $('more').hidden = list.length <= shown;
+  }
+  function itemEl(x) {
+    var nt = notes[x.key] || { s: 0, d: 0, tags: [] }, sv = function () { notes[x.key] = nt; sv(); }, d = el('article', 'item' + (nt.d ? ' done' : ''));
+    var top = el('div', 'top2'); top.appendChild(el('span', '', fmtDay(x.t))); top.appendChild(el('span', 'chip', L.role[x.role] || x.role));
+    if (x.src) top.appendChild(el('span', 'chip', x.src)); top.appendChild(el('span', '', TLAB[x.f])); d.appendChild(top);
+    d.appendChild(el('p', 'txt', x.text));
+    var tr = el('div', 'row');
+    nt.tags.forEach(function (g) { var c = el('span', 'chip tag', g), b = el('button', '', '×'); b.type = 'button'; b.setAttribute('aria-label', 'Remove tag ' + g); b.onclick = function () { nt.tags.splice(nt.tags.indexOf(g), 1); sv(); fillThemes(); renderItems(); }; c.appendChild(b); tr.appendChild(c); });
+    x.themes.forEach(function (t) { if (nt.tags.indexOf(THEME_NAME[t]) > -1) return; var c = el('button', 'chip theme', '+ ' + THEME_NAME[t]); c.type = 'button'; c.title = 'Add as a tag'; c.onclick = function () { nt.tags.push(THEME_NAME[t]); sv(); fillThemes(); renderItems(); }; tr.appendChild(c); });
+    d.appendChild(tr);
+    var row = el('div', 'row'), inp = el('input'); inp.type = 'text'; inp.placeholder = 'Add a tag'; inp.setAttribute('aria-label', 'Add a tag, then press Enter'); inp.maxLength = 30;
+    inp.onkeydown = function (e) { if (e.key === 'Enter' && inp.value.trim()) { e.preventDefault(); nt.tags.push(inp.value.trim()); sv(); fillThemes(); renderItems(); } };
+    var st = el('button', 'btn sm star', nt.s ? '★ Starred' : '☆ Star'); st.type = 'button'; st.setAttribute('aria-pressed', nt.s ? 'true' : 'false');
+    st.onclick = function () { nt.s = nt.s ? 0 : 1; sv(); renderItems(); renderDigest(); };
+    var dn = el('button', 'btn sm done-b', nt.d ? '✓ Done' : 'Mark done'); dn.type = 'button'; dn.setAttribute('aria-pressed', nt.d ? 'true' : 'false');
+    dn.onclick = function () { nt.d = nt.d ? 0 : 1; sv(); renderItems(); };
+    row.appendChild(inp); row.appendChild(st); row.appendChild(dn); d.appendChild(row);
+    return d;
+  }
+  ['search', 'theme', 'sort', 'hideDone'].forEach(function (id) { $(id).addEventListener(id === 'search' ? 'input' : 'change', function () { shown = 50; renderItems(); }); });
+  $('more').onclick = function () { shown += 50; renderItems(); };
+
+  // ---- top things to fix: first-fix votes plus written mentions, per theme
+  function fixRanking() {
+    var n = v2(), votes = count(n, 'fix'), tx = texts(), r = [];
+    THEMES.forEach(function (t) {
+      var m = tx.filter(function (x) { return x.themes.indexOf(t[0]) > -1; }), v = votes[t[0]] || 0;
+      if (v + m.length) r.push({ k: t[0], name: t[1], v: v, m: m.length, score: v + m.length, ex: m.sort(function (a, b) { return a.text.length - b.text.length; })[0] });
+    });
+    return r.sort(function (a, b) { return b.score - a.score; });
+  }
+  function renderFix() {
+    var host = $('fixwrap'), r = fixRanking().slice(0, 6); host.innerHTML = '';
+    if (!r.length) { host.appendChild(el('p', 'sub', 'Nothing to rank yet.')); return; }
+    var tb = el('table', 'fix'), hd = el('tr'); ['#', 'Theme', 'First-fix votes', 'Written mentions', 'One example'].forEach(function (h) { hd.appendChild(el('th', '', h)); }); tb.appendChild(hd);
+    r.forEach(function (x, i) {
+      var tr = el('tr'); tr.appendChild(el('td', '', String(i + 1)));
+      var td = el('td'), b = el('button', '', x.name); b.type = 'button'; b.title = 'Show these written answers'; b.onclick = function () { $('theme').value = 't:' + x.k; renderItems(); $('items').scrollIntoView({ behavior: 'smooth' }); }; td.appendChild(b); tr.appendChild(td);
+      tr.appendChild(el('td', 'n', String(x.v))); tr.appendChild(el('td', 'n', String(x.m))); tr.appendChild(el('td', 'q', x.ex ? '\u201C' + x.ex.text.slice(0, 110) + (x.ex.text.length > 110 ? '…' : '') + '\u201D' : '—'));
+      tb.appendChild(tr);
+    });
+    host.appendChild(tb);
+  }
+
+  // ---- findings text and CSV
+  function digest() {
+    var n = v2(), out = [], np = nps(n), cl = avg(n, 'clarity');
+    out.push('# Plant cell kit feedback' + (demo ? ' (DEMO DATA, made up)' : ''));
+    out.push(FILT.length + ' answers' + (FILT.length ? ', ' + fmtDay(FILT[0].t) + ' to ' + fmtDay(FILT[FILT.length - 1].t) : '') + ' (' + n.length + ' from the 10-question survey).', '');
+    var line = function (title, k, labels) { var c = count(n, k), tot = n.filter(function (x) { return x[k] != null; }).length; if (!tot) return; out.push('- ' + title + ': ' + Object.keys(labels).filter(function (x) { return c[x]; }).sort(function (a, b) { return c[b] - c[a]; }).map(function (x) { return labels[x] + ' ' + pct(c[x], tot) + '%'; }).join(', ')); };
+    out.push('## Numbers');
+    line('Who', 'role', L.role); line('Tried', 'tried', L.tried);
+    if (cl) out.push('- Clarity of what the kit is: ' + cl.toFixed(1) + ' / 5');
+    line('Pieces show a plant cell', 'kit', L.kit); line('Worksheet maker', 'sheet', L.sheet); line('Fair price', 'price', L.price);
+    if (np) out.push('- Tell-a-friend score: ' + (np.score > 0 ? '+' : '') + np.score + ' (' + np.p + ' would, ' + np.d + ' unlikely, of ' + np.n + ')');
+    out.push('', '## Fix first');
+    var r = fixRanking().slice(0, 5);
+    if (!r.length) out.push('- Nothing to rank yet.');
+    r.forEach(function (x, i) { out.push((i + 1) + '. ' + x.name + ': ' + x.v + ' votes, ' + x.m + ' written mentions' + (x.ex ? ' (e.g. "' + x.ex.text.slice(0, 90) + '")' : '')); });
+    var stars = texts().filter(function (x) { return (notes[x.key] || {}).s; }).slice(0, 8);
+    if (stars.length) { out.push('', '## Starred answers'); stars.forEach(function (x) { out.push('- "' + x.text.replace(/\s+/g, ' ').slice(0, 200) + '" (' + (L.role[x.role] || x.role) + ')'); }); }
+    return out.join('\n');
+  }
+  function renderDigest() { $('digest').value = digest(); }
+  $('copy').onclick = function () {
+    var t = digest(), b = $('copy'), done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy findings'; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { $('dg').open = true; $('digest').select(); });
+    else { $('dg').open = true; $('digest').select(); }
+  };
+  var csvCell = function (v) { var s = Array.isArray(v) ? v.join('|') : String(v == null ? '' : v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  $('csv').onclick = function () {
+    var cols = ['t', 'id', 'v', 'src', 'role', 'tried', 'clarity', 'kit', 'sheet', 'fix', 'price', 'nps', 't1', 't2', 'q1', 'q2', 'q3', 'q4', 'q5'];
+    var lines = [cols.concat(['tags', 'starred', 'done']).join(',')];
+    FILT.forEach(function (x) {
+      var tags = [], s = 0, d = 0; ['t1', 't2', 'q4', 'q5'].forEach(function (f) { var nt = notes[x.id + ':' + f]; if (nt) { tags = tags.concat(nt.tags); s = s || nt.s; d = d || nt.d; } });
+      lines.push(cols.map(function (c) { return csvCell(x[c]); }).concat([csvCell(tags), s ? 'yes' : '', d ? 'yes' : '']).join(','));
+    });
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' })); a.download = 'feedback-' + (demo ? 'DEMO-' : '') + day(new Date()) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>
