@@ -13,6 +13,7 @@
     { "src": "/assets/img/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ],
   "shortcuts": [
+    { "name": "Build Instructions", "url": "/build-instructions/", "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192" }] },
     { "name": "Worksheet Generator", "url": "/cell-kit-generator/", "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192" }] },
     { "name": "Standards AI", "url": "/standards-ai/", "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192" }] }
   ]

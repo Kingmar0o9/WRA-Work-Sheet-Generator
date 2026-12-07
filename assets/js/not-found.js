@@ -16,7 +16,8 @@
   var pages = [
     { href: '/cell-kit-generator/', name: 'the Worksheet Generator', words: ['cellkitgenerator', 'worksheetgenerator', 'generator', 'worksheet', 'worksheets', 'answerkey'] },
     { href: '/standards-ai/', name: 'Standards AI', words: ['standardsai', 'standards', 'standard', 'ngss', 'ai'] },
-    { href: '/purchase/', name: 'the Request kits page', words: ['purchase', 'request', 'requestkits', 'order', 'buy'] }
+    { href: '/purchase/', name: 'the Request kits page', words: ['purchase', 'request', 'requestkits', 'order', 'buy'] },
+    { href: '/build-instructions/', name: 'the Build Instructions', words: ['buildinstructions', 'instructions', 'instruction', 'build', 'building', 'buildguide', 'guide', 'manual'] }
   ];
 
   // how many single-letter changes turn a into b
