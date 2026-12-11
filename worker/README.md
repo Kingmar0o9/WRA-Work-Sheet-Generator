@@ -12,7 +12,7 @@ On your own computer:
 
 1. Install Node.js (the "LTS" version) from nodejs.org, if you don't have it.
 2. Get the project: on GitHub, **Code → Download ZIP**, then unzip it
-   (or `git clone https://github.com/Kingmar0o9/WRA-Work-Sheet-Generator`).
+   (or `git clone https://github.com/Kingmar0o9/WRA-STEM-Kits-Software`).
 3. Open a terminal in the `worker` folder and run:
 
 ```bash
