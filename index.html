@@ -298,6 +298,13 @@
 .tool-soon h3{font-size:1.25rem;letter-spacing:-.02em;color:var(--on-leaf)}
 .tool-soon .tag.soon{color:var(--sun);border-color:var(--sun)}
 .tool-soon p{flex:1 1 280px}
+/* the build guide runs the full width of the grid: its picture on the left, the words on the right */
+.tool-wide{grid-column:1/-1}
+@media (min-width:821px){
+  .tool-wide .tool{flex-direction:row}
+  .tool-wide .tool-shot{flex:0 0 50%;aspect-ratio:auto;display:flex;align-items:flex-end;border-bottom:0;border-right:2px solid var(--ink)}
+  .tool-wide .tool-body{flex:1 1 auto;align-content:center;padding:clamp(24px,3vw,44px)}
+}
 @media (max-width:820px){.tool-grid{grid-template-columns:1fr}}
 
 /* ---------- why + the kit at a glance ---------- */
@@ -518,10 +525,20 @@
     <div class="wrap">
       <div class="sec-head">
         <h2 id="tools-h">Tools for teaching with it.</h2>
-        <p class="intro">They come with every kit. Two are ready now, and a third is on the way.</p>
+        <p class="intro">They come with every kit. Three are ready now, and a fourth is on the way.</p>
       </div>
       <div class="tool-grid">
-        <div data-reveal>
+        <div class="tool-wide" data-reveal>
+          <a class="tool" href="build-instructions/">
+            <div class="tool-shot"><picture><source type="image/avif" srcset="assets/img/tools/build-instructions.avif?v=20261207a"><img src="assets/img/tools/build-instructions.webp?v=20261207a" width="960" height="600" alt="The build instructions open at step 4: a Build card that shows the orange nucleus going into the cell, beside a Learn card that says what the nucleus does." loading="lazy" decoding="async"></picture></div>
+            <div class="tool-body">
+              <div class="tool-top"><h3>Build Instructions</h3><span class="tag live">Ready now</span></div>
+              <p>The step-by-step guide students follow to build the cell. Each of the 12 steps has a card that shows where the piece goes and a card that says what that part does. Read it on screen or download the PDF.</p>
+              <span class="go">Open the instructions <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+          </a>
+        </div>
+        <div data-reveal style="--i:1">
           <a class="tool" href="cell-kit-generator/">
             <div class="tool-shot"><picture><source type="image/avif" srcset="assets/img/tools/generator.avif?v=20261117a"><img src="assets/img/tools/generator.webp?v=20261117a" width="960" height="600" alt="The worksheet generator showing the first page of a plant cell worksheet: a goal box and a cell drawing with lettered parts to label." loading="lazy" decoding="async"></picture></div>
             <div class="tool-body">
@@ -531,7 +548,7 @@
             </div>
           </a>
         </div>
-        <div data-reveal style="--i:1">
+        <div data-reveal style="--i:2">
           <a class="tool" href="standards-ai/">
             <div class="tool-shot"><picture><source type="image/avif" srcset="assets/img/tools/standards-ai.avif?v=20261117a"><img src="assets/img/tools/standards-ai.webp?v=20261117a" width="960" height="600" alt="Standards AI answering “What are mitochondria?” in plain words, with key facts and an everyday comparison." loading="lazy" decoding="async"></picture></div>
             <div class="tool-body">
@@ -571,7 +588,7 @@
           <div data-reveal style="--i:0" class="cell photo"><dt>The printed kit, photographed</dt><dd><a href="assets/img/photos/kit-assembled-angle.jpg?v=20261115c" data-gallery data-index="2"><picture><source type="image/avif" srcset="assets/img/photos/kit-assembled-angle-1000.avif?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.avif?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px"><source type="image/webp" srcset="assets/img/photos/kit-assembled-angle-1000.webp?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.webp?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px"><img src="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c" srcset="assets/img/photos/kit-assembled-angle-1000.jpg?v=20261115c 1000w, assets/img/photos/kit-assembled-angle.jpg?v=20261115c 1600w" sizes="(max-width:960px) 92vw, 620px" width="1600" height="1200" alt="A photo of the real, 3D printed plant cell kit, assembled: orange, white and green organelles seated in the yellow cytoplasm, inside the white cell membrane and green cell wall." loading="lazy" decoding="async"></picture><span class="kit-photo-cue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>See all 8 photos</span></a></dd></div>
           <div data-reveal style="--i:1" class="cell wide"><dt>Design and engineering</dt><dd><strong>By a student</strong>Mark, a student at Western Reserve Academy (WRA), designed the kit, modeled every piece in CAD and 3D printed it as a Compass project.</dd></div>
           <div data-reveal style="--i:2" class="cell wide"><dt>How it holds together</dt><dd><strong>Magnets</strong>Each piece has its own shaped slot, and magnets hold it in place. The small holes are for labels.</dd></div>
-          <div data-reveal style="--i:0" class="cell wide"><dt>Comes with every kit</dt><dd><strong>Teacher tools</strong>A plant cell worksheet generator and Standards AI, a teaching assistant for science. Anyone can try them: 3 free worksheets and 5 free questions, then sign in. An instruction sheet editor is on the way.</dd></div>
+          <div data-reveal style="--i:0" class="cell wide"><dt>Comes with every kit</dt><dd><strong>A guide and tools</strong>Step-by-step <a href="build-instructions/">build instructions</a> for students, plus a plant cell worksheet generator and Standards AI, a teaching assistant for science. Anyone can try the two teacher tools: 3 free worksheets and 5 free questions, then sign in. An instruction sheet editor is on the way.</dd></div>
           <div data-reveal style="--i:1" class="cell wide"><dt>Same words as the standard</dt><dd>MS-LS1-2 names five parts: the nucleus, chloroplast, mitochondrion, cell membrane and cell wall. The kit labels them with the same words, so what students say matches what the standard asks.</dd></div>
           <div data-reveal style="--i:2" class="cell wide"><dt>Each worksheet</dt><dd><strong>3 pages + answer key</strong>Six sections, from labeling the cell to short written answers. Every question sticks to the five parts MS-LS1-2 names and comes from a fixed bank of 68 that a teacher can review.</dd></div>
           <div data-reveal style="--i:3" class="cell"><dt>Version number</dt><dd><strong>1000–9999</strong>Type the number to print that exact worksheet again</dd></div>
@@ -617,7 +634,7 @@
         <p>Affordable, hands-on STEM kits for middle school science classrooms, 3D printed and reusable. A student engineering project at Western Reserve Academy (WRA).</p>
       </div>
       <div class="foot-cols">
-        <div><h2>The kit</h2><ul><li><a class="draw" href="./#explore">Explore the kit</a></li><li><a class="draw" href="purchase/">Request kits</a></li></ul></div>
+        <div><h2>The kit</h2><ul><li><a class="draw" href="./#explore">Explore the kit</a></li><li><a class="draw" href="build-instructions/">Build instructions</a></li><li><a class="draw" href="purchase/">Request kits</a></li></ul></div>
         <div><h2>For teachers</h2><ul><li><a class="draw" href="cell-kit-generator/">Worksheet Generator</a></li><li><a class="draw" href="standards-ai/">Standards AI</a></li></ul></div>
         <div><h2>About</h2><ul><li><a class="draw" href="./#why">Why I built it</a></li><li><a class="draw" href="privacy/">Privacy Policy</a></li><li><a class="draw" href="accessibility/">Accessibility</a></li></ul></div>
       </div>

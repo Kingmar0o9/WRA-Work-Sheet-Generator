@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What this page may load: only its own files from wrastem.com. It sends nothing anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Build Instructions · Plant Cell Kit · WRA STEM Kits</title>
+<meta name="description" content="Step-by-step instructions for building the WRA STEM Kits plant cell. 12 steps, each with a Build card that shows where the piece goes and a Learn card that says what the part is and what it does. Read it here or download the PDF.">
+<meta name="theme-color" content="#124A2B">
+<meta name="application-name" content="WRA STEM Kits">
+<meta name="apple-mobile-web-app-title" content="WRA STEM Kits">
+<!-- Search engines may show a large picture and a full-length description for this page. -->
+<meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<link rel="canonical" href="https://wrastem.com/build-instructions/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<!-- Prefetch a page on this site when a link to it is pointed at or pressed, so it opens almost at once.
+     Browsers skip this under Data Saver; browsers without speculation rules simply ignore it. -->
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*\\?*"}},{"not":{"href_matches":"/*.*"}}]},"eagerness":"moderate"}]}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WRA STEM Kits">
+<meta property="og:url" content="https://wrastem.com/build-instructions/">
+<meta property="og:title" content="Build Instructions · Plant Cell Kit · WRA STEM Kits">
+<meta property="og:description" content="Step-by-step instructions for building the WRA STEM Kits plant cell: 12 steps, each with a Build card and a Learn card. Read it here or download the PDF.">
+<meta property="og:image" content="https://wrastem.com/assets/img/social-card.jpg?v=20261115b">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The WRA STEM Kits plant cell kit laid out: the cell tray and every organelle beside it.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Facts about this page for search engines (not a program; nothing here runs). -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"WebPage","@id":"https://wrastem.com/build-instructions/#webpage","url":"https://wrastem.com/build-instructions/","name":"Build Instructions · Plant Cell Kit · WRA STEM Kits","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://wrastem.com/#website","name":"WRA STEM Kits","url":"https://wrastem.com/"},"breadcrumb":{"@id":"https://wrastem.com/build-instructions/#breadcrumb"},"primaryImageOfPage":"https://wrastem.com/assets/img/instructions/cover.jpg"},
+ {"@type":"BreadcrumbList","@id":"https://wrastem.com/build-instructions/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"WRA STEM Kits","item":"https://wrastem.com/"},{"@type":"ListItem","position":2,"name":"Build Instructions","item":"https://wrastem.com/build-instructions/"}]}
+]}
+</script>
+<link rel="preload" href="../assets/fonts/bricolage-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css?v=20261201m">
+<style>
+/* Build instructions page only. Shared tokens, header, footer, buttons and motion: assets/css/site.css
+   The guide's own cards are pictures of the printed guide (see src/instructions/make_pages.py), so they
+   keep the guide's own type and colours; everything around them follows the site. */
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1 0 auto}
+.hero{background:var(--leaf);color:var(--on-leaf);padding:clamp(40px,6vw,80px) 0 clamp(44px,6vw,80px)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);align-items:center}
+.hero h1{font-size:clamp(2.6rem,5.6vw,5rem)}
+.hero .lede{margin-top:16px;max-width:36ch;font-size:clamp(1.05rem,1.2vw + .5rem,1.25rem);color:var(--on-leaf-2);line-height:1.45}
+.hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.hero .meta{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.9rem;font-weight:600;color:var(--on-leaf-2)}
+.hero .meta b{color:var(--sun);font-weight:800}
+
+/* one page of the guide */
+.card{width:100%;background:#fff;border:2px solid var(--ink);border-radius:16px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px);align-items:start}
+
+.guide{padding-top:clamp(40px,6vw,72px);padding-bottom:clamp(56px,8vw,104px)}
+.guide h2{font-size:clamp(2rem,3.4vw,3rem)}
+.guide h2 span,.step h3 span{color:var(--ink-2)}
+/* the dot between "Step 1" and the part's name; the second line keeps screen readers from reading it out, where supported */
+.guide h2 span::after,.step h3 span::after{content:"\00B7";content:"\00B7" / "";margin-left:.3em}
+.before .pair{margin-top:clamp(20px,3vw,32px)}
+
+/* find a step: ruled rows, one per stage */
+.find h3{font-size:clamp(1.5rem,2vw,1.9rem);letter-spacing:-.03em}
+.find ol{list-style:none;margin:14px 0 0;padding:0;border-top:2px solid var(--rule)}
+.find li{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.find .st{font-weight:700;font-size:.85rem;letter-spacing:.01em;color:var(--ink-2)}
+.find .chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;font-weight:600;font-size:.9rem;text-decoration:none;transition:background-color .2s}
+.chip b{font-weight:800;font-variant-numeric:tabular-nums}
+.chip:hover{background:rgba(19,38,28,.08)}
+.chip:active{background:var(--ink);color:var(--stock)}
+
+.stage-sec,.after{margin-top:clamp(40px,6vw,72px);padding-top:clamp(32px,5vw,56px);border-top:2px solid var(--rule)}
+.step{margin-top:clamp(24px,3.6vw,40px)}
+.step h3{font-size:clamp(1.5rem,2vw,1.9rem);letter-spacing:-.03em;margin-bottom:14px}
+.after .pair{margin-top:clamp(20px,3vw,32px)}
+
+/* the closing call */
+.next{background:var(--leaf);color:var(--on-leaf);padding:clamp(56px,8vw,96px) 0}
+.next h2{font-size:clamp(2.2rem,4.2vw,3.6rem)}
+.next p{margin-top:14px;max-width:46ch;color:var(--on-leaf-2);font-size:clamp(1.05rem,.8vw + .7rem,1.2rem)}
+.next .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+
+/* one card per row on phones and upright tablets, so the words on a card stay big enough to read */
+@media (max-width:900px){.hero-grid,.pair{grid-template-columns:1fr}}
+@media (max-width:520px){.hero .actions .btn,.next .actions .btn{width:100%}}
+@media (pointer:coarse){.chip{min-height:44px}}
+@media print{
+  .hero{background:none;color:var(--ink);padding:0 0 16px}.hero .lede,.hero .meta{color:var(--ink)}
+  .hero .actions,.find,.next{display:none}
+  .step,.after .pair{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#step-1">Skip to step 1</a>
+<header class="site-head on-leaf">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="WRA STEM Kits, home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="4.6" fill="currentColor"/><ellipse cx="21.4" cy="20.2" rx="2.6" ry="1.7" fill="currentColor" transform="rotate(-30 21.4 20.2)"/></svg>WRA STEM Kits</a>
+    <nav class="site-nav" aria-label="Site"><a href="../">The kit</a><a href="../cell-kit-generator/">Worksheets</a><a href="../standards-ai/">Standards AI</a><a href="../#why">About</a></nav>
+    <a class="btn btn-sun cta" href="../purchase/">Request kits</a>
+    <details class="menu">
+      <summary><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Menu</span></summary>
+      <nav class="menu-panel" aria-label="Site menu"><a href="../">The kit<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../cell-kit-generator/">Worksheets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../standards-ai/">Standards AI<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="../#why">About<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn btn-sun" href="../purchase/">Request kits</a></nav>
+    </details>
+  </div>
+</header>
+
+<main>
+  <div class="hero on-leaf" data-head-over>
+    <div class="wrap hero-grid">
+      <div data-enter>
+        <h1>Build Instructions</h1>
+        <p class="lede">The step-by-step guide for the Plant Cell Kit. Each step has two cards: one shows where the piece goes, and the next says what that part of the cell does.</p>
+        <div class="actions">
+          <a class="btn btn-sun down" href="#step-1">Start building
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="btn btn-line" href="build-a-plant-cell-instructions.pdf">Download the PDF
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        </div>
+        <p class="meta"><span><b>12</b> steps</span><span><b>5</b> stages</span><span>PDF: 28 small pages, 9 MB</span></p>
+      </div>
+      <picture><source type="image/webp" srcset="../assets/img/instructions/cover-800.webp?v=20261207a 800w, ../assets/img/instructions/cover-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/cover.jpg?v=20261207a" width="1600" height="960" alt="The cover of the guide. WRA STEM Kits: Build a Plant Cell. 12 steps. Build on one page. Learn on the next page. Big question: What are the parts of a plant cell, and what job does each part do? Beside the words is the finished plant cell model." fetchpriority="high"></picture>
+    </div>
+  </div>
+
+  <div class="wrap guide">
+    <section class="before" id="before" aria-labelledby="before-h">
+      <h2 id="before-h">Before you start</h2>
+      <div class="pair">
+        <picture><source type="image/webp" srcset="../assets/img/instructions/how-to-800.webp?v=20261207a 800w, ../assets/img/instructions/how-to-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/how-to.jpg?v=20261207a" width="1600" height="960" alt="How to use this guide. 1. Build. The Build page shows where the piece goes. Silver dots are magnets. Line them up and the piece clicks in. 2. Flag it. Push the toothpick end of the flag into the tiny hole inside the orange ring. 3. Learn. Go to the next page. Read what the part is, what it does, and why it matters. Be safe. Magnets are small. Never put a piece in your mouth. Give any loose magnet to your teacher. The picture shows a chloroplast with a flag that says Chloroplast standing in it."></picture>
+        <nav class="find" aria-labelledby="find-h">
+          <h3 id="find-h">Find a step</h3>
+          <ol>
+          <li><span class="st">Stage 1: The Outside</span><span class="chips"><a class="chip" href="#step-1"><b>1</b>Cell wall</a><a class="chip" href="#step-2"><b>2</b>Cell membrane</a><a class="chip" href="#step-3"><b>3</b>Cytoplasm</a></span></li>
+          <li><span class="st">Stage 2: Control Center</span><span class="chips"><a class="chip" href="#step-4"><b>4</b>Nucleus</a><a class="chip" href="#step-5"><b>5</b>Nucleolus</a></span></li>
+          <li><span class="st">Stage 3: Protein Factory</span><span class="chips"><a class="chip" href="#step-6"><b>6</b>Endoplasmic reticulum</a><a class="chip" href="#step-7"><b>7</b>Golgi apparatus</a></span></li>
+          <li><span class="st">Stage 4: Energy Team</span><span class="chips"><a class="chip" href="#step-8"><b>8</b>Chloroplast</a><a class="chip" href="#step-9"><b>9</b>Mitochondrion</a></span></li>
+          <li><span class="st">Stage 5: Storage and Cleanup</span><span class="chips"><a class="chip" href="#step-10"><b>10</b>Central vacuole</a><a class="chip" href="#step-11"><b>11</b>Amyloplast</a><a class="chip" href="#step-12"><b>12</b>Peroxisome</a></span></li>
+          </ol>
+        </nav>
+      </div>
+    </section>
+
+    <section class="stage-sec" id="stage-1" aria-labelledby="stage-1-h">
+      <h2 id="stage-1-h"><span>Stage 1</span> The Outside</h2>
+      <article class="step" id="step-1">
+        <h3><span>Step 1</span> Cell wall</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-01-wall-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-01-wall-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-01-wall-build.jpg?v=20261207a" width="1600" height="960" alt="Step 1 of 12, Build. Stage 1: The Outside. You need: 1 green cell wall. Lay the green cell wall flat. The silver dots are magnets. Look! Find the arms on the corners. Each arm joins to the cell next door, like bricks in a wall. Flag: Cell wall. Stick in the flag. Then read the next page. The picture shows the green six-sided cell wall lying flat, with silver magnets set into it and a ring around the flag hole." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-01-wall-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-01-wall-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-01-wall-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 1 of 12, Learn. Stage 1: The Outside. Cell wall. Say it: SELL wall. “I’m the tough outer shell!” What is it? The hard outside layer of a plant cell. What does it do? It holds the cell in shape and keeps it safe, like a fence. Why does it matter? Stiff walls let a plant stand up tall. Animal cells do not have a cell wall." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-2">
+        <h3><span>Step 2</span> Cell membrane</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-02-membrane-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-02-membrane-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-02-membrane-build.jpg?v=20261207a" width="1600" height="960" alt="Step 2 of 12, Build. Stage 1: The Outside. You need: 1 white cell membrane. Drop the white membrane into the wall. Click! Look! Find the thin white rim. It sits right inside the green wall. Flag: Cell membrane. Stick in the flag. Then read the next page. The picture shows the white membrane going down into the green cell wall." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-02-membrane-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-02-membrane-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-02-membrane-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 2 of 12, Learn. Stage 1: The Outside. Cell membrane. Say it: SELL MEM-brain. “I’m the gatekeeper!” What is it? A thin skin just inside the cell wall. What does it do? It lets good things in and keeps bad things out, like a guard at a door. Why does it matter? The cell needs water and food to come in. It needs waste to go out." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-3">
+        <h3><span>Step 3</span> Cytoplasm</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-03-cytoplasm-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-03-cytoplasm-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-03-cytoplasm-build.jpg?v=20261207a" width="1600" height="960" alt="Step 3 of 12, Build. Stage 1: The Outside. You need: 1 yellow cytoplasm. Press the yellow cytoplasm on top. Click! Look! Find the shaped holes. Each hole fits only one part. Flag: Cytoplasm. Stick in the flag. Then read the next page. The picture shows the yellow cytoplasm, with a shaped hole for each part, going down onto the white membrane." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-03-cytoplasm-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-03-cytoplasm-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-03-cytoplasm-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 3 of 12, Learn. Stage 1: The Outside. Cytoplasm. Say it: SY-toh-plaz-um. “I’m the jelly inside!” What is it? The thick jelly that fills the cell. What does it do? It holds every part in its place. Why does it matter? All the other parts sit in this jelly. Without it, they would slide around. New word: Organelle = a small part inside a cell. Each one has its own job." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+    </section>
+
+    <section class="stage-sec" id="stage-2" aria-labelledby="stage-2-h">
+      <h2 id="stage-2-h"><span>Stage 2</span> Control Center</h2>
+      <article class="step" id="step-4">
+        <h3><span>Step 4</span> Nucleus</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-04-nucleus-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-04-nucleus-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-04-nucleus-build.jpg?v=20261207a" width="1600" height="960" alt="Step 4 of 12, Build. Stage 2: Control Center. You need: 1 orange nucleus. Set the big orange dome in the big round hole. Look! Find the small holes in the dome. Messages leave the nucleus through them. Flag: Nucleus. Stick in the flag. Then read the next page. The picture shows the orange dome going down into the big round hole in the middle of the cytoplasm." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-04-nucleus-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-04-nucleus-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-04-nucleus-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 4 of 12, Learn. Stage 2: Control Center. Nucleus. Say it: NOO-klee-us. “I’m the boss!” What is it? The big round part near the middle of the cell. What does it do? It tells the whole cell what to do. Why does it matter? It holds the DNA. Without it, the cell would have no directions to follow. New word: DNA = the instruction book for a living thing." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-5">
+        <h3><span>Step 5</span> Nucleolus</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-05-nucleolus-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-05-nucleolus-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-05-nucleolus-build.jpg?v=20261207a" width="1600" height="960" alt="Step 5 of 12, Build. Stage 2: Control Center. You need: 1 small green nucleolus. Drop the small green piece inside the orange dome. Look! Find the open side of the dome. The green piece sits inside it. Flag: Nucleolus. Stick in the flag. Then read the next page. The picture shows the small green piece going down into the open side of the orange dome." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-05-nucleolus-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-05-nucleolus-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-05-nucleolus-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 5 of 12, Learn. Stage 2: Control Center. Nucleolus. Say it: noo-KLEE-oh-lus. “I make the builders!” What is it? A small dot inside the nucleus. What does it do? It makes tiny builders called ribosomes. Why does it matter? Ribosomes build proteins. The cell needs proteins to grow and fix itself. New word: Protein = a building block of the cell, like a brick." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+    </section>
+
+    <section class="stage-sec" id="stage-3" aria-labelledby="stage-3-h">
+      <h2 id="stage-3-h"><span>Stage 3</span> Protein Factory</h2>
+      <article class="step" id="step-6">
+        <h3><span>Step 6</span> Endoplasmic reticulum</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-06-er-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-06-er-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-06-er-build.jpg?v=20261207a" width="1600" height="960" alt="Step 6 of 12, Build. Stage 3: Protein Factory. You need: 1 cream endoplasmic reticulum. Set the cream maze right next to the orange dome. Look! Find the folds. Run your finger along them like a maze. Flag: Endoplasmic reticulum. Stick in the flag. Then read the next page. The picture shows the cream folded piece going down into the hole right next to the orange dome." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-06-er-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-06-er-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-06-er-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 6 of 12, Learn. Stage 3: Protein Factory. Endoplasmic reticulum. Say it: en-doh-PLAZ-mik reh-TIK-yoo-lum. “I’m the factory!” What is it? A stack of folded tubes next to the nucleus. What does it do? It makes proteins and fats and moves them along, like a factory line. Why does it matter? The cell uses what it makes to grow. Next, they go to the Golgi to get packed." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-7">
+        <h3><span>Step 7</span> Golgi apparatus</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-07-golgi-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-07-golgi-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-07-golgi-build.jpg?v=20261207a" width="1600" height="960" alt="Step 7 of 12, Build. Stage 3: Protein Factory. You need: 1 orange Golgi. Set the orange Golgi in the curvy hole. Look! Find the round rings on the ends. They are packages on their way out. Flag: Golgi. Stick in the flag. Then read the next page. The picture shows the orange curved Golgi going down into the curvy hole at the back of the cell." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-07-golgi-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-07-golgi-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-07-golgi-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 7 of 12, Learn. Stage 3: Protein Factory. Golgi apparatus. Say it: GOAL-jee ap-uh-RAT-us. “I pack and ship!” What is it? A stack of curved, flat bags. What does it do? It packs up proteins and ships them out, like a mail room. Why does it matter? A protein only helps if it gets to the right place. The Golgi sends it there." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+    </section>
+
+    <section class="stage-sec" id="stage-4" aria-labelledby="stage-4-h">
+      <h2 id="stage-4-h"><span>Stage 4</span> Energy Team</h2>
+      <article class="step" id="step-8">
+        <h3><span>Step 8</span> Chloroplast</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-08-chloroplast-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-08-chloroplast-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-08-chloroplast-build.jpg?v=20261207a" width="1600" height="960" alt="Step 8 of 12, Build. Stage 4: Energy Team. You need: 1 green chloroplast. Set the green chloroplast in the oval hole. Look! Find the stacks on top. They look like piles of coins. They catch sunlight. Flag: Chloroplast. Stick in the flag. Then read the next page. The picture shows the green chloroplast going down into the oval hole on the right side of the cell." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-08-chloroplast-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-08-chloroplast-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-08-chloroplast-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 8 of 12, Learn. Stage 4: Energy Team. Chloroplast. Say it: KLOR-oh-plast. “I’m the solar panel!” What is it? A green part found in plant cells. What does it do? It uses sunlight, water, and carbon dioxide (a gas in the air) to make sugar. Why does it matter? Sugar is the plant’s food. This is why plants need the sun. New word: Photosynthesis = making sugar from sunlight." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-9">
+        <h3><span>Step 9</span> Mitochondrion</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-09-mitochondrion-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-09-mitochondrion-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-09-mitochondrion-build.jpg?v=20261207a" width="1600" height="960" alt="Step 9 of 12, Build. Stage 4: Energy Team. You need: 1 green mitochondrion. Set the green bean in the bean-shaped hole. Look! Find the wavy folds inside. More folds mean more room to make energy. Flag: Mitochondrion. Stick in the flag. Then read the next page. The picture shows the green bean-shaped piece going down into the bean-shaped hole on the left side of the cell." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-09-mitochondrion-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-09-mitochondrion-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-09-mitochondrion-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 9 of 12, Learn. Stage 4: Energy Team. Mitochondrion. Say it: my-toh-KON-dree-un. “I make the power!” What is it? A bean-shaped part with folds inside. What does it do? It turns sugar into energy the cell can use. Why does it matter? The chloroplast makes the sugar. The mitochondrion turns it into power. They are a team. New word: Cellular respiration = turning sugar into energy." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+    </section>
+
+    <section class="stage-sec" id="stage-5" aria-labelledby="stage-5-h">
+      <h2 id="stage-5-h"><span>Stage 5</span> Storage and Cleanup</h2>
+      <article class="step" id="step-10">
+        <h3><span>Step 10</span> Central vacuole</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-10-vacuole-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-10-vacuole-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-10-vacuole-build.jpg?v=20261207a" width="1600" height="960" alt="Step 10 of 12, Build. Stage 5: Storage and Cleanup. You need: 1 white central vacuole. Set the white vacuole in the long hole. Look! Find the big smooth piece. It is smooth because it is a bag of water. Flag: Central vacuole. Stick in the flag. Then read the next page. The picture shows the long white vacuole going down into the long hole near the middle of the cell." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-10-vacuole-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-10-vacuole-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-10-vacuole-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 10 of 12, Learn. Stage 5: Storage and Cleanup. Central vacuole. Say it: SEN-trul VAK-yoo-ole. “I’m the water tank!” What is it? A big bag of water inside the cell. What does it do? It stores water and food for the plant. Why does it matter? A full vacuole pushes on the cell wall and keeps the plant firm. With no water, the plant droops." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-11">
+        <h3><span>Step 11</span> Amyloplast</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-11-amyloplast-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-11-amyloplast-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-11-amyloplast-build.jpg?v=20261207a" width="1600" height="960" alt="Step 11 of 12, Build. Stage 5: Storage and Cleanup. You need: 1 small orange amyloplast. Set the small orange bean in its bean-shaped hole. Look! Find the small orange bean. It fits the smallest bean-shaped hole. Flag: Amyloplast. Stick in the flag. Then read the next page. The picture shows the small orange bean going down into the smallest bean-shaped hole, behind the orange dome." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-11-amyloplast-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-11-amyloplast-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-11-amyloplast-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 11 of 12, Learn. Stage 5: Storage and Cleanup. Amyloplast. Say it: AM-ih-loh-plast. “I save food for later!” What is it? A small storage bag in plant cells. What does it do? It saves extra sugar for later. Why does it matter? At night there is no sun to make sugar. The plant uses its saved sugar instead. New word: Starch = sugar packed up to store. Potatoes are full of it." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+      <article class="step" id="step-12">
+        <h3><span>Step 12</span> Peroxisome</h3>
+        <div class="pair">
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-12-peroxisome-build-800.webp?v=20261207a 800w, ../assets/img/instructions/step-12-peroxisome-build-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-12-peroxisome-build.jpg?v=20261207a" width="1600" height="960" alt="Step 12 of 12, Build. Stage 5: Storage and Cleanup. You need: 1 small orange peroxisome. Set the small orange dome in the last round hole. Look! Find the small orange dome. It fits the last round hole. Flag: Peroxisome. Stick in the flag. Then read the next page. The picture shows the small orange dome going down into the last round hole, near the front of the cell." loading="lazy" decoding="async"></picture>
+          <picture><source type="image/webp" srcset="../assets/img/instructions/step-12-peroxisome-learn-800.webp?v=20261207a 800w, ../assets/img/instructions/step-12-peroxisome-learn-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/step-12-peroxisome-learn.jpg?v=20261207a" width="1600" height="960" alt="Step 12 of 12, Learn. Stage 5: Storage and Cleanup. Peroxisome. Say it: per-OX-ih-zome. “I’m the cleanup crew!” What is it? A tiny round bag. What does it do? It breaks down things that could hurt the cell. Why does it matter? A clean cell stays healthy, so every other part can keep working." loading="lazy" decoding="async"></picture>
+        </div>
+      </article>
+    </section>
+
+    <section class="after" id="after" aria-labelledby="after-h">
+      <h2 id="after-h">When the cell is built</h2>
+      <div class="pair">
+        <picture><source type="image/webp" srcset="../assets/img/instructions/teamwork-800.webp?v=20261207a 800w, ../assets/img/instructions/teamwork-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/teamwork.jpg?v=20261207a" width="1600" height="960" alt="Teamwork: how the parts work together. Energy: the chloroplast makes sugar, then the amyloplast stores it, then the mitochondrion releases energy. Proteins: the nucleus sends instructions, then the endoplasmic reticulum builds, then the Golgi packs and ships. Water: the membrane lets water in, then the vacuole fills up, then the wall gets pushed and the plant stands. The cytoplasm holds every part, and the peroxisome cleans up harmful waste so all three paths keep running." loading="lazy" decoding="async"></picture>
+        <picture><source type="image/webp" srcset="../assets/img/instructions/put-away-800.webp?v=20261207a 800w, ../assets/img/instructions/put-away-1600.webp?v=20261207a 1600w" sizes="(max-width:900px) 94vw, (max-width:1500px) 46vw, 700px"><img class="card" src="../assets/img/instructions/put-away.jpg?v=20261207a" width="1600" height="960" alt="Take it apart and put it away. 1. Flags first. Pull out all 12 flags. Lay them in the bottom of the case. 2. Small parts. Lift each one straight up. Set it on its matching shape. Click! 3. Big pieces. Stack them in the middle, over the flags: cytoplasm, then membrane, then cell wall on top. 4. Close it. Every shape filled? Close the lid. The picture shows the open case with the small parts on their shapes and the three big pieces stacked above the middle." loading="lazy" decoding="async"></picture>
+      </div>
+    </section>
+  </div>
+
+  <section class="next on-leaf" aria-labelledby="next-h">
+    <div class="wrap">
+      <h2 id="next-h">Print the guide, or try a worksheet.</h2>
+      <p>The PDF is the same guide, ready to print or save for class. The worksheet generator makes a plant cell worksheet and answer key to use after the build.</p>
+      <div class="actions">
+        <a class="btn btn-sun" href="build-a-plant-cell-instructions.pdf">Download the PDF
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="btn btn-line" href="../cell-kit-generator/">Make a worksheet
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="big" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="14" cy="15" r="4.6" fill="currentColor"/><ellipse cx="21.4" cy="20.2" rx="2.6" ry="1.7" fill="currentColor" transform="rotate(-30 21.4 20.2)"/></svg>WRA STEM Kits</a>
+        <p>Affordable, hands-on STEM kits for middle school science classrooms, 3D printed and reusable. A student engineering project at Western Reserve Academy (WRA).</p>
+      </div>
+      <div class="foot-cols">
+        <div><h2>The kit</h2><ul><li><a class="draw" href="../#explore">Explore the kit</a></li><li><a class="draw" href="./" aria-current="page">Build instructions</a></li><li><a class="draw" href="../purchase/">Request kits</a></li></ul></div>
+        <div><h2>For teachers</h2><ul><li><a class="draw" href="../cell-kit-generator/">Worksheet Generator</a></li><li><a class="draw" href="../standards-ai/">Standards AI</a></li></ul></div>
+        <div><h2>About</h2><ul><li><a class="draw" href="../#why">Why I built it</a></li><li><a class="draw" href="../privacy/">Privacy Policy</a></li><li><a class="draw" href="../accessibility/">Accessibility</a></li></ul></div>
+      </div>
+    </div>
+    <div class="foot-fine">
+      <p>Plant cell pieces adapted from <a href="https://www.thingiverse.com/thing:2811554">&ldquo;Multi-Color Mini Plant Cell&rdquo;</a> by MosaicManufacturing, licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. We changed the pieces to hold magnets. MosaicManufacturing does not endorse this kit.</p>
+      <p>*Next Generation Science Standards is a registered trademark of WestEd. Neither WestEd nor the lead states and partners that developed the Next Generation Science Standards were involved in the production of this product, and do not endorse it.</p>
+    </div>
+  </div>
+</footer>
+<script src="../assets/js/site.js?v=20261117c" defer></script>
+</body>
+</html>

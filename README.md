@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://wrastem.com"><b>Website</b></a> ·
   <a href="https://wrastem.com/standards-ai/"><b>Standards AI</b></a> ·
+  <a href="https://wrastem.com/build-instructions/"><b>Build Instructions</b></a> ·
   <a href="https://wrastem.com/cell-kit-generator/"><b>Worksheet Generator</b></a> ·
   <a href="https://wrastem.com/purchase/"><b>Request kits</b></a>
 </p>
@@ -88,6 +89,11 @@ On the website, the kit comes apart as you scroll, and every part is labeled. Fu
 A teaching assistant for science teachers that talks like a helpful colleague. It answers first in plain words, then gives the facts and an everyday comparison. If something doesn't click, just say "I don't get it" and it explains it another way. It also helps teachers explain an idea to students, and plans lessons and activities, asking about the class first. Its science comes from a set of checked science notes; anything it says about the Next Generation Science Standards\* is checked against the standard's text, and **Find it in the NGSS** under each answer opens the exact spot in the standard with the topic highlighted.
 
 ![Standards AI answering "What are mitochondria?" with a plain answer, key facts, an everyday comparison and a "Find it in the NGSS" button for MS-LS1-2](docs/screenshots/standards-ai.jpg)
+
+### Build Instructions
+The step-by-step guide students follow to build the cell, shown on one page and as a PDF to download. Each of the 12 steps has a Build card that shows where the piece goes and a Learn card that says what the part is, what it does and why it matters. It ends with how the parts work together and how to put the kit away. It works without scripts and on old tablets, because every page of the guide is a plain picture with its words given as a description for screen readers.
+
+![The build instructions at step 4: a Build card showing the nucleus going into the cell, beside a Learn card about the nucleus](docs/screenshots/build-instructions.jpg)
 
 ### Worksheet Generator
 One click prints a new 3-page plant cell worksheet and its answer key.
@@ -196,6 +202,7 @@ The site has no passwords. Teachers sign in to the worksheet generator and Stand
 | [`index.html`](index.html) | Home page: the kit coming apart as you scroll, the 3D viewer (Take a closer look), the teacher tools, why it was built and the kit at a glance, Request kits |
 | [`standards-ai/`](standards-ai) | Standards AI chat page (`index.html`), its script (`app.js`), its search code and the NGSS data |
 | [`cell-kit-generator/`](cell-kit-generator) | Worksheet and answer key generator (how it works: [`docs/worksheet-generator.md`](docs/worksheet-generator.md)) |
+| [`build-instructions/`](build-instructions) | Build instructions: the guide's PDF and the page that shows it step by step. The pictures of its pages are in [`assets/img/instructions/`](assets/img/instructions), made from the PDF by [`src/instructions/make_pages.py`](src/instructions/make_pages.py) |
 | [`docs/`](docs) | Open-source guides: [how worksheets are made](docs/worksheet-generator.md), [the question bank](docs/question-bank.md), the [Standards AI prompt](docs/standards-ai-prompt.md) ([plain text](docs/standards-ai-prompt.txt)), and the README screenshots |
 | [`sign-in/`](sign-in) | Teacher sign-in: a 6-digit code by email, or a school code (its script is [`assets/js/sign-in.js`](assets/js/sign-in.js); [`assets/js/teacher.js`](assets/js/teacher.js) shows a tool or its sign-in prompt) |
 | [`admin/`](admin) | Mark's admin page (not linked, `noindex`): add or remove the teachers who may sign in (script: [`assets/js/admin.js`](assets/js/admin.js)) |
@@ -236,7 +243,7 @@ The live server only answers pages on wrastem.com, so on your own computer the S
 
 ## Status
 
-Built and working: the 3D printed kit, the website, the worksheet generator, Standards AI and the request form are all live. The kit has **not yet been tried in a classroom**, and a science teacher review of the worksheet questions is planned. The kit is designed to align with the NGSS.
+Built and working: the 3D printed kit, the website, the build instructions, the worksheet generator, Standards AI and the request form are all live. The kit has **not yet been tried in a classroom**, and a science teacher review of the worksheet questions is planned. The kit is designed to align with the NGSS.
 
 ## Why I built it
 

@@ -210,6 +210,8 @@ The 3D kit model is coloured one distinct flat colour per part so students tell 
 
 **The Printed Sheet Exception.** The letter-size worksheets and answer keys that the generator prints are the one place outside the chrome with their own type and colour: Poppins (self-hosted in `assets/fonts/poppins-*.woff2`, so it works offline), black-and-grey ink on white paper (#111 text, #555 to #aaa for small print and rules, 8-12px rounded boxes), because they must stay legible for students and photocopy cleanly in black and white. The generator's own tool bar follows the rest of this system (paper stock, ink, Bricolage, pills, sheets shown on the leaf field). Below 760px the bar scrolls with the page instead of sticking, Download takes the full width, and the two other actions share one even row under it.
 
+**The Printed Guide Exception.** The build instructions are Mark's printed guide, shown as pictures of its pages, so the cards keep the guide's own type (Baloo 2 and Nunito) and its own colour for each stage. Chrome around them stays on the spot inks and Bricolage, and nothing outside the cards borrows the guide's colours.
+
 ## Layout
 
 Content sits in a centred column (max 1240px) with a fluid side gutter of clamp(16px, 4vw, 56px). Content sections on paper use an asymmetric 5:7 two-column grid (gap clamp(28px, 5vw, 96px)), collapsing to one column at 960px. Section padding runs clamp(64-72px) to clamp(120-140px) vertically.
@@ -287,7 +289,7 @@ A sunflower block (6px corner, 4px 10px, 700 at 0.85rem, ink text) placed under 
 The back of the packet. A 2px ink-ruled grid of cells (padding 18px 20px 22px, min-height 150px). Each cell is a soft-ink label (700, 0.85rem) over a value: an optional big figure (800, tabular numerals) and a plain line beneath. The status cell spans the row and is filled sunflower.
 
 ### Tool Cards
-On the leaf field, two cards side by side (one column below 820px): stock ground, 22px corners, the whole card is the link. On top, a real screenshot of the tool in a window (2px ink frame, 12px top corners) on a pale leaf band, ruled off by a 2px ink line; below, the title and status ticket, a soft-ink description and a bold "Open …" line with an arrow. A tool that is not built yet sits under them as one dashed row with a Coming soon ticket, never as an empty card.
+On the leaf field, in a two-column grid (one column below 820px): stock ground, 22px corners, the whole card is the link. The Build Instructions card comes first and runs the full width, with its picture on the left and its words on the right (above 820px); the two teacher tools sit side by side under it. On top, a real screenshot of the tool in a window (2px ink frame, 12px top corners) on a pale leaf band, ruled off by a 2px ink line; below, the title and status ticket, a soft-ink description and a bold "Open …" line with an arrow. A tool that is not built yet sits under them as one dashed row with a Coming soon ticket, never as an empty card.
 
 ### Model Viewer
 - **Box:** leaf ground, 22px corners, 4:3 (1:1 on mobile, where the model sits closer to fill it), grab cursor. A still image of the model fills it when 3D is off.
@@ -318,6 +320,9 @@ One footer on every page: ink ground, 5:7 grid. Left, the large wordmark with th
 
 ### Forms
 A form is one white panel on paper: 2px ink rule, 16px corners, padding clamp(20px, 3.2vw, 40px). The sign-in panel and the Request kits form are the same panel. Fields inside are spaced 24px apart, never ruled; at most one 2px rule sets a closing block apart (the agreement on the request form, the other way in on sign-in). Label 800 at 1.05rem over an optional soft-ink hint (0.88rem) over the input: white, 2px ink border, 12px corners, 52px tall, leaf caret, sunflower focus outline. Errors sit under their own field in coral, 700. The primary button is ink, and goes full width on phones.
+
+### Build Instructions Page
+`/build-instructions/`: a leaf hero (headline, one line, a sun **Start building** button, a line **Download the PDF** button, and the guide's cover on the right), then the guide on paper. Every page of the printed guide is one card: a picture with a 2px ink rule and 16px corners. A step is a title ("Step 4 · Nucleus") over its Build card and Learn card side by side; stages are ruled off with the 2px horizon. "Find a step" is a ruled list, one row per stage, with a chip for each step. Below 900px the cards stack, one per row, so their words stay readable on phones and upright tablets. It closes on leaf with the PDF and the worksheet generator.
 
 ### Legal Pages
 Privacy and Accessibility: a leaf hero, then a sticky contents list (4:8) beside the text, which opens with a white short-version panel. Below 900px the order is short version, contents, full text.
