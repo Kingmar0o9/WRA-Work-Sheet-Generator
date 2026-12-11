@@ -27,6 +27,20 @@
 
 ---
 
+## Open source for teachers
+
+This repository holds all the software behind WRA STEM Kits. It is public so any teacher can see exactly how the tools work, download them and run their own copy.
+
+| I want to... | Go here |
+|---|---|
+| See how a worksheet is built, step by step | [How the worksheet generator works](docs/worksheet-generator.md) |
+| Read every question a worksheet can use (all 68) | [The question bank](docs/question-bank.md) |
+| Run my own worksheet generator | [Run your own copy](docs/worksheet-generator.md#run-your-own-copy) |
+| Turn ChatGPT, Claude or Gemini into my own Standards AI | [Make your own Standards AI](docs/standards-ai-prompt.md) (one prompt to copy and paste) |
+| Use the tools without setting anything up | [wrastem.com](https://wrastem.com) |
+
+Anyone can read and download this code. Only Mark can change it, so nothing you do with your own copy affects wrastem.com. Found a mistake? Open an issue or use the [feedback form](https://wrastem.com/feedback/).
+
 ## What it is
 
 WRA STEM Kits makes hands-on science kits for middle school classrooms. The first kit is a **plant cell model made of 12 custom-designed, 3D printed pieces**. Students lift each organelle out of its custom-shaped slot, name it, explain its job, and set it back. Magnets hold the pieces in their slots, and nothing gets used up, so one kit serves class after class.
@@ -187,8 +201,9 @@ The site has no passwords. Teachers sign in to the worksheet generator and Stand
 |---|---|
 | [`index.html`](index.html) | Home page: the kit coming apart as you scroll, the 3D viewer (Take a closer look), the teacher tools, why it was built and the kit at a glance, Request kits |
 | [`standards-ai/`](standards-ai) | Standards AI chat page (`index.html`), its script (`app.js`), its search code and the NGSS data |
-| [`cell-kit-generator/`](cell-kit-generator) | Worksheet and answer key generator |
+| [`cell-kit-generator/`](cell-kit-generator) | Worksheet and answer key generator (how it works: [`docs/worksheet-generator.md`](docs/worksheet-generator.md)) |
 | [`build-instructions/`](build-instructions) | Build instructions: the guide's PDF and the page that shows it step by step. The pictures of its pages are in [`assets/img/instructions/`](assets/img/instructions), made from the PDF by [`src/instructions/make_pages.py`](src/instructions/make_pages.py) |
+| [`docs/`](docs) | Open-source guides: [how worksheets are made](docs/worksheet-generator.md), [the question bank](docs/question-bank.md), the [Standards AI prompt](docs/standards-ai-prompt.md) ([plain text](docs/standards-ai-prompt.txt)), and the README screenshots |
 | [`sign-in/`](sign-in) | Teacher sign-in: a 6-digit code by email, or a school code (its script is [`assets/js/sign-in.js`](assets/js/sign-in.js); [`assets/js/teacher.js`](assets/js/teacher.js) shows a tool or its sign-in prompt) |
 | [`admin/`](admin) | Mark's admin page (not linked, `noindex`): add or remove the teachers who may sign in (script: [`assets/js/admin.js`](assets/js/admin.js)) |
 | [`purchase/`](purchase) | Request kits form (its script is [`assets/js/purchase.js`](assets/js/purchase.js)) |
@@ -196,7 +211,7 @@ The site has no passwords. Teachers sign in to the worksheet generator and Stand
 | [`accessibility/`](accessibility) | Accessibility Statement: the WCAG 2.1 AA goal, known gaps (image-only PDFs, 3D model) and how to report a problem |
 | [`404.html`](404.html) | The "page not found" page (its script is [`assets/js/not-found.js`](assets/js/not-found.js)). GitHub Pages shows it for any address that doesn't exist, so its links and files all start with `/` |
 | [`worker/`](worker) | Cloudflare Worker for Standards AI answers and purchase requests ([setup notes](worker/README.md)) |
-| [`src/`](src) | Source for the 3D viewer, the model pipeline, the NGSS pipeline and the photo rotation script ([build notes](src/README.md)) |
+| [`src/`](src) | Source for the 3D viewer, the model pipeline, the NGSS pipeline and the photo rotation script ([build notes](src/README.md)); [`src/worksheet-bank/export-bank.mjs`](src/worksheet-bank/export-bank.mjs) rewrites `docs/question-bank.md` from the generator |
 | [`assets/`](assets) | Fonts, images, the 3D model and the built viewer. The header, footer, buttons and motion every page shares are in [`assets/css/site.css`](assets/css/site.css) and [`assets/js/site.js`](assets/js/site.js) (the worksheet generator keeps its own copy so it works offline). Logo files are in [`assets/brand/`](assets/brand) |
 | [`DESIGN.md`](DESIGN.md) | The design system |
 | [`sw.js`](sw.js), [`manifest.webmanifest`](manifest.webmanifest) | The offline copy (service worker) and the install details for the whole site |
@@ -222,7 +237,7 @@ The website is plain HTML, CSS and JavaScript, so no build step is needed:
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The server for Standards AI and the request form lives in `worker/`. See [worker/README.md](worker/README.md) to deploy your own.
+Then open http://localhost:8000 (the worksheet generator is at http://localhost:8000/cell-kit-generator/; see [Run your own copy](docs/worksheet-generator.md#run-your-own-copy)). The server for Standards AI and the request form lives in `worker/`. See [worker/README.md](worker/README.md) to deploy your own.
 
 The live server only answers pages on wrastem.com, so on your own computer the Standards AI page shows the matching standards without a written answer, and the request form can't send. [worker/README.md](worker/README.md#who-can-use-the-server) explains how to allow a local address.
 
@@ -239,6 +254,7 @@ Built and working: the 3D printed kit, the website, the build instructions, the 
 ## Credits
 
 - **Kit design, 3D modeling and printing, and product direction:** Mark, a student at Western Reserve Academy, as a Compass project.
+- **Plant cell model:** the kit's pieces are adapted from ["Multi-Color Mini Plant Cell"](https://www.thingiverse.com/thing:2811554) by MosaicManufacturing, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We changed the pieces to hold magnets. MosaicManufacturing does not endorse this kit.
 - **Built with:** [Claude Code](https://claude.com/claude-code) (Anthropic's AI coding assistant), which wrote much of the website and tool code under Mark's direction.
 - **Libraries:** [three.js](https://threejs.org) and the meshoptimizer decoder (MIT) for the 3D viewer; [jsPDF](https://github.com/parallax/jsPDF) and [html2canvas](https://html2canvas.hertzen.com) (MIT) for worksheet PDFs.
 - **Fonts:** [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Poppins](https://github.com/itfoundry/Poppins), both under the SIL Open Font License 1.1 (license text in [`assets/fonts/`](assets/fonts)).
